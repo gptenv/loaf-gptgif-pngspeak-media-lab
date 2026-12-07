@@ -29,7 +29,7 @@ Configure the hosted service after deployment:
 {"mcpServers":{"media-lab":{"type":"streamable-http","url":"https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/mcp"}}}
 ```
 
-Free preview tools are available without payment. Full `/v1/media-audit` requires 0.05 USDC on Base using x402. Optional Stripe Checkout is US$0.05 only after the operator configures `STRIPE_SECRET_KEY`; this setting is not live by default. Manual payment destinations are displayed on `/payments` but are not automatically matched to tool use.
+Free preview tools are available without payment. Full `/v1/media-audit` transfer report requires 0.05 USDC on Base using x402. Optional Stripe Checkout is US$0.05 only after the operator configures `STRIPE_SECRET_KEY`; this setting is not live by default. Manual payment destinations are displayed on `/payments` but are not automatically matched to tool use.
 
 ## Development
 
