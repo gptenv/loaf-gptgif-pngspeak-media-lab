@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "loaf-gptgif-pngspeak-media-lab",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "vars": { "PAY_TO": "0x8CDcbCAC0453b1e94aFf0DDB552d409fea6b7F9F", "PAYMENT_NETWORK": "eip155:8453", "PRICE_USDC": "50000" }
+}

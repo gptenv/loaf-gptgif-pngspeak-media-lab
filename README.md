@@ -1,0 +1,44 @@
+# LoaF / gptgif / pngspeak Media Lab
+
+An MCP toolkit for packaging, inspecting and planning media workflows around three gptenv formats: [LoaF](https://github.com/gptenv/loaf), [gptgif](https://github.com/gptenv/gptgif), and [pngspeak](https://github.com/gptenv/pngspeak). It adds transcript/VTT helpers, creator-copy drafts, format comparisons, local command recipes, and public-site crawl planning.
+
+The service never accepts or stores binary media. Local recipes run against the reference repositories on your own machine. Outputs are estimates and suggestions: inspect archives and preview content before using or publishing it.
+
+## Toolset
+
+- `inspect_loaf`: verify a LoaF one-line header and checksum. It does not extract.
+- `plan_gptgif`: estimate frame count, duration and raw raster work from input size.
+- `inspect_pngspeak_risk`: estimate raw RGBA capacity and report round-trip risk.
+- `choose_container`, `compare_format_costs`: select or compare formats.
+- `make_local_recipe`, `plan_media_bundle`: produce local scripts/manifests.
+- `rank_transcript_moments`, `parse_vtt`, `build_creator_pack`: transform supplied text and captions into clip hooks and draft copy.
+- `plan_public_site_crawl`: create a robots-aware public crawl plan. It does not execute or evade bot protections.
+
+## Format limits
+
+- LoaF is a SHA-256 label over ASCII hex that represents a gzipped tar archive. Checksum verification is available here; file listing and extraction use the local `loaf.sh` reference.
+- gptgif renders hexadecimal glyphs into animated GIF frames. The plan uses the reference dimensions and character capacity; visual decode uses a classifier and should be validated locally.
+- pngspeak writes arbitrary bytes into PNG pixel values and writes a length hint. The current public reference says decoding is not implemented, so this service does not claim a recoverable round trip.
+
+## MCP
+
+Configure the hosted service after deployment:
+
+```json
+{"mcpServers":{"media-lab":{"type":"streamable-http","url":"https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/mcp"}}}
+```
+
+Free preview tools are available without payment. Full `/v1/media-audit` requires 0.05 USDC on Base using x402. Optional Stripe Checkout is CAD 0.05 only after the operator configures `STRIPE_SECRET_KEY`; this setting is not live by default. Manual payment destinations are displayed on `/payments` but are not automatically matched to tool use.
+
+## Development
+
+```sh
+npm ci
+npm test
+npm run build
+npm run dev
+```
+
+## MIT License
+
+MIT. See [LICENSE](LICENSE).
