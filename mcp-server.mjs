@@ -3,8 +3,9 @@ import { createMcpHandler } from 'agents/mcp/server';
 import { z } from 'zod';
 import * as a from './analysis.mjs';
 
-const server = new McpServer({ name: 'loaf-gptgif-pngspeak-media-lab', version: '0.1.0' });
 const text = x => JSON.stringify(x, null, 2);
+function buildServer() {
+const server = new McpServer({ name: 'loaf-gptgif-pngspeak-media-lab', version: '0.1.0' });
 server.registerTool('inspect_loaf', { title: 'Inspect LoaF', description: 'Check a pasted LoaF one-line archive header and SHA-256 checksum. It does not extract files.', inputSchema: { content: z.string().max(2_000_000) } }, async ({ content }) => ({ content:[{type:'text',text:text(a.inspectLoaf(content))}] }));
 server.registerTool('plan_gptgif', { title: 'Plan gptgif encoding', description: 'Estimate animated frame count, duration, and uncompressed raster work from input size using gptgif reference constants.', inputSchema: { inputBytes: z.number().int().min(0), frameWidth: z.number().int().positive().optional(), frameHeight: z.number().int().positive().optional(), frameDelayCs: z.number().int().positive().optional() } }, async args => ({content:[{type:'text',text:text(a.planGptgif(args))}]}));
 server.registerTool('inspect_pngspeak_risk', { title: 'Inspect pngspeak risk', description: 'Estimate raw RGBA capacity and flag round-trip risks. The current pngspeak reference has no decoder.', inputSchema: { inputBytes:z.number().int().min(0), width:z.number().int().positive().optional(), height:z.number().int().positive().optional(), metadataPreserved:z.boolean().optional(), resized:z.boolean().optional(), recompressed:z.boolean().optional() } }, async args => ({content:[{type:'text',text:text(a.inspectPngspeak(args))}]}));
@@ -17,4 +18,6 @@ server.registerTool('plan_media_bundle', { title: 'Plan a media bundle', descrip
 server.registerTool('plan_public_site_crawl', { title: 'Plan a public site crawl', description: 'Make a robots-aware crawl plan for a public web property. Does not bypass bot controls or execute a crawl.', inputSchema: {url:z.string().url(),maxPages:z.number().int().min(1).max(100).default(20),depth:z.number().int().min(0).max(5).default(2),purpose:z.enum(['research','reference','search']).default('research')} }, async ({url,maxPages,depth,purpose}) => { const u=new URL(url); return {content:[{type:'text',text:text({url:u.href,origin:u.origin,maxPages,depth,purpose,checks:['Read robots.txt and site terms first.','Use official feeds or sitemaps when available.','Do not access login-protected/private pages or circumvent blocks.','Cloudflare Browser Run respects robots.txt and bot protections; it can be enabled by the operator in a later version.'],recommendation:'Use a crawl limit appropriate to the owner’s policy and stop if disallowed.'})}]} });
 server.registerTool('compare_format_costs', { title: 'Compare format costs', description: 'Compare LoaF hex expansion and gptgif frame requirements from approximate byte size.', inputSchema: {inputBytes:z.number().int().min(0),gzipRatio:z.number().min(0.05).max(1).default(0.65)} }, async ({inputBytes,gzipRatio}) => {const compressed=Math.ceil(inputBytes*gzipRatio);return {content:[{type:'text',text:text({inputBytes,loaf:{hexPayloadCharacters:compressed*2,approximateTextCharacters:compressed*2+76},gptgif:a.planGptgif({inputBytes}),pngspeak:a.inspectPngspeak({inputBytes}),note:'Compression ratio is a user estimate. gptgif renders hex glyphs and can expand dramatically; pngspeak recovery is unsupported by its reference.'})}]}});
 
-export const handleMcp = createMcpHandler(() => server, { route: '/mcp', legacy: 'stateless' });
+return server;
+}
+export const handleMcp = createMcpHandler(buildServer, { route: '/mcp', legacy: 'stateless' });

@@ -1,0 +1,9 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "media-lab": {
+      "type": "streamable-http",
+      "url": "https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/mcp"
+    }
+  }
+}

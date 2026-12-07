@@ -1,4 +1,3 @@
-import { handleMcp } from './mcp-server.mjs';
 import { paymentsHtml } from './payment-page.mjs';
 import { createStripeCheckout } from './stripe-payment.mjs';
 import { inspectLoaf, planGptgif, inspectPngspeak, recommendContainer } from './analysis.mjs';
@@ -6,6 +5,7 @@ import { HTTPFacilitatorClient } from '@x402/core/server';
 import { paymentMiddleware, x402ResourceServer } from '@x402/hono';
 import { ExactEvmScheme } from '@x402/evm/exact/server';
 import { Hono } from 'hono';
+import { handleMcp } from './mcp-server.mjs';
 
 const app=new Hono();
 const description='Full multi-format media bundle audit for LoaF, gptgif and pngspeak';
@@ -21,7 +21,7 @@ app.post('/v1/media-audit',async (c,next)=>{const signed=c.req.header('payment-s
 app.post('/v1/media-audit',c=>{const report=c.get('report');if(!report)return c.json({error:'Expected an x402 payment signature.'},{status:400});return c.json(report);});
 app.get('/openapi.json',c=>c.json({openapi:'3.1.0',info:{title:'LoaF gptgif pngspeak Media Lab',version:'0.1.0'},servers:[{url:'https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev'}],paths:{'/mcp':{post:{summary:'Streamable HTTP MCP endpoint'}},'/health':{get:{summary:'Health check'}},'/payments':{get:{summary:'Payment methods'}},'/v1/media-audit':{post:{summary:'Paid multi-format media audit',responses:{'402':{description:'x402 payment required'},'200':{description:'Audit report'}}}}}}));
 app.get('/.well-known/x402',c=>c.json({version:1,resource:'https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/v1/media-audit',accepts:[{scheme:'exact',network:'eip155:8453',asset:'USDC',amount:'50000',payTo:'0x8CDcbCAC0453b1e94aFf0DDB552d409fea6b7F9F'}]}));
-app.all('/mcp',async c=>handleMcp(c.req.raw));
+app.all('/mcp',c=>handleMcp(c.req.raw,c.env,c.executionCtx));
 app.get('/',c=>c.html(`<h1>🍞 LoaF / gptgif / pngspeak Media Lab</h1><p>Multi-tool workflows for media packing, format diagnostics, animation capacity, transcripts and safe web research.</p><p>Try <a href="/payments">payments</a>, <a href="/example">example</a>, <a href="/health">health</a>, <a href="/openapi.json">OpenAPI</a>.</p><pre>{"mcpServers":{"media-lab":{"type":"streamable-http","url":"https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/mcp"}}}</pre>`));
 app.notFound(c=>c.json({error:'Not found'},404));
 export default app;
