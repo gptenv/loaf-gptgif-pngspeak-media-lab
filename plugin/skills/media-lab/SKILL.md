@@ -15,7 +15,7 @@ Use the MCP tools to inspect and plan a media operation:
 - `make_local_recipe` and `plan_media_bundle` produce commands/manifests to run locally.
 - `parse_vtt`, `rank_transcript_moments`, and `build_creator_pack` work on text the user supplies. Clip rankings are heuristic, not audio analysis or performance prediction.
 - `plan_public_site_crawl` creates a plan only. Follow robots.txt, site terms, rate limits, and bot controls; do not access private pages or circumvent restrictions.
-- Use the local `npm run handoff -- create|verify` CLI to stream and hash large project trees without uploading their contents. `compare_media_handoffs` is the hosted metadata-only alternative; filenames and SHA-256 values are sent to the Worker when using it.
+- Use the local `npm run handoff -- create|verify` CLI to stream and hash large project trees without uploading their contents. `compare_media_handoffs` is the hosted metadata-only alternative; filenames and SHA-256 values are sent to the Worker when using it. Compare results include exact-hash path-move suggestions only for a unique unmatched hash on both sides; ambiguous duplicates need manual review and are not a claim about editorial identity.
 
 ## Important format behavior
 

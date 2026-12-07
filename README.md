@@ -17,7 +17,7 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 - `inspect_pngspeak_risk`: estimate raw RGBA capacity and report round-trip risk.
 - `choose_container`, `compare_format_costs`: select or compare formats.
 - `plan_media_transfer`: compare ordinary binary transfer with estimated LoaF, PNGSpeak and gptgif size/dimension costs. It uses only input byte counts and a caller-supplied compression estimate; it never uploads or stores files.
-- `compare_media_handoffs`: compare metadata manifests for missing, extra, modified and duplicate-content files. Only file paths, sizes and hashes are sent to the hosted Worker.
+- `compare_media_handoffs`: compare metadata manifests for missing, extra, modified and duplicate-content files, and identify exact-hash files that uniquely moved or were renamed. Ambiguous duplicate matches are surfaced for manual review. Only file paths, sizes and hashes are sent to the hosted Worker.
 - `make_local_recipe`, `plan_media_bundle`: produce local encode, decode, verify, and packaging commands/manifests.
 - `rank_transcript_moments`, `parse_vtt`, `build_creator_pack`: transform supplied text and captions into clip hooks and draft copy.
 - `plan_public_site_crawl`: create a robots-aware public crawl plan. It does not execute or evade bot protections.
@@ -52,7 +52,7 @@ npm run handoff -- create --root /path/to/project --manifest /path/to/project-ha
 npm run handoff -- verify --root /path/to/returned-project --manifest /path/to/project-handoff.json --exclude .git
 ```
 
-The create command skips symbolic links and reports them. Verify exits with code `2` when it finds missing, extra or changed files. Add `--exclude PATH` for each cache or folder that should not be included. Use the local CLI for private filenames and hashes; the hosted MCP comparison transmits manifest metadata.
+The create command skips symbolic links and reports them. Verify exits with code `2` when it finds missing, extra or changed files. When a path changes, the report includes an `exactContentMoves` suggestion only if a unique unmatched SHA-256 identifies the same bytes at the new path. Duplicate matches are listed under `ambiguousContentMoves` and need manual review; suggestions do not establish media identity. Add `--exclude PATH` for each cache or folder that should not be included. Use the local CLI for private filenames and hashes; the hosted MCP comparison transmits manifest metadata.
 
 ```sh
 npm ci

@@ -16,6 +16,19 @@ test('manifest comparison finds missing, extra, modified and duplicate content',
   assert.equal(result.ok,false);assert.deepEqual(result.missing,['b.wav','copy.mov']);assert.deepEqual(result.extra,['new.mov']);assert.equal(result.modified[0].path,'a.mov');assert.equal(result.expected.duplicateContent.length,1);
 });
 
+test('manifest comparison identifies exact-content moves and leaves duplicate matches ambiguous',()=>{
+  const moved='a'.repeat(64),ambiguous='b'.repeat(64),unrelated='c'.repeat(64);
+  const result=compareHandoffManifests(
+    {files:[{path:'old/scene.mov',size:10,sha256:moved},{path:'old/copy-a.wav',size:4,sha256:ambiguous},{path:'old/copy-b.wav',size:4,sha256:ambiguous},{path:'missing.png',size:3,sha256:unrelated}]},
+    {files:[{path:'new/scene.mov',size:10,sha256:moved},{path:'new/copy.wav',size:4,sha256:ambiguous}]}
+  );
+  assert.deepEqual(result.exactContentMoves,[{from:'old/scene.mov',to:'new/scene.mov',size:10,sha256:moved}]);
+  assert.deepEqual(result.ambiguousContentMoves,[{sha256:ambiguous,expectedPaths:['old/copy-a.wav','old/copy-b.wav'],receivedPaths:['new/copy.wav']}]);
+  assert.deepEqual(result.missing,['missing.png','old/copy-a.wav','old/copy-b.wav','old/scene.mov']);
+  assert.deepEqual(result.extra,['new/copy.wav','new/scene.mov']);
+  assert.equal(result.ok,false);
+});
+
 test('manifest comparison rejects unsafe relative paths and bad checksums',()=>{
   assert.throws(()=>compareHandoffManifests({files:[{path:'../secret',size:0,sha256:'a'.repeat(64)}]},{files:[]}),/Unsafe relative/);
   assert.throws(()=>compareHandoffManifests({files:[{path:'x',size:0,sha256:'bad'}]},{files:[]}),/invalid SHA-256/);
