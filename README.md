@@ -10,7 +10,7 @@ The service never accepts or stores binary media. Local recipes run against the 
 - `plan_gptgif`: estimate frame count, duration and raw raster work from input size.
 - `inspect_pngspeak_risk`: estimate raw RGBA capacity and report round-trip risk.
 - `choose_container`, `compare_format_costs`: select or compare formats.
-- `make_local_recipe`, `plan_media_bundle`: produce local scripts/manifests.
+- `make_local_recipe`, `plan_media_bundle`: produce local encode, decode, verify, and packaging commands/manifests.
 - `rank_transcript_moments`, `parse_vtt`, `build_creator_pack`: transform supplied text and captions into clip hooks and draft copy.
 - `plan_public_site_crawl`: create a robots-aware public crawl plan. It does not execute or evade bot protections.
 
@@ -18,7 +18,7 @@ The service never accepts or stores binary media. Local recipes run against the 
 
 - LoaF is a SHA-256 label over ASCII hex that represents a gzipped tar archive. Checksum verification is available here; file listing and extraction use the local `loaf.sh` reference.
 - gptgif renders hexadecimal glyphs into animated GIF frames. The plan uses the reference dimensions and character capacity; visual decode uses a classifier and should be validated locally.
-- pngspeak writes arbitrary bytes into PNG pixel values and writes a length hint. The current public reference says decoding is not implemented, so this service does not claim a recoverable round trip.
+- pngspeak writes arbitrary bytes into RGBA PNG pixel values and records the original byte length in an iTXt chunk. The current reference code includes `-d` decoding. I verified a sample byte-for-byte round trip with that reference. Resizing, image recompression, metadata removal, or unsupported PNG filters can break recovery; compare output hashes before relying on it. The public README still has stale wording that says decoding is not implemented.
 
 ## MCP
 

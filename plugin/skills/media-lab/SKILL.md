@@ -9,7 +9,7 @@ Use the MCP tools to inspect and plan a media operation:
 
 - `inspect_loaf` checks the one-line format and checksum; it does not list/extract archive paths.
 - `plan_gptgif` estimates frames and raster work from source bytes using the reference grid.
-- `inspect_pngspeak_risk` reports capacity hints and warns that the current reference decoder is not implemented.
+- `inspect_pngspeak_risk` reports capacity and round-trip risks; the current reference code implements decoding for PNGSpeak output.
 - `choose_container` and `compare_format_costs` compare these formats with native bytes.
 - `make_local_recipe` and `plan_media_bundle` produce commands/manifests to run locally; this plugin never executes local commands or uploads media bytes.
 - `parse_vtt`, `rank_transcript_moments`, and `build_creator_pack` work on text the user supplies. Clip rankings are heuristic, not audio analysis or performance prediction.
@@ -19,6 +19,6 @@ Use the MCP tools to inspect and plan a media operation:
 
 - LoaF archives are SHA-256 labeled hex text of a gzipped tar. The checksum covers the ASCII hex payload.
 - gptgif encodes file bytes as visual hex glyphs in a GIF; decoding depends on image classification and requires local validation.
-- pngspeak stores bytes in PNG pixel channels and a length hint, but its public reference currently says decode is not implemented. Never promise arbitrary PNG round-trip recovery.
+- pngspeak stores bytes in RGBA pixels and an iTXt length hint. The current reference code implements decoding, though its README is stale. Resizing, metadata removal, recompression, or unsupported PNG filters can prevent exact recovery; compare hashes.
 
 For paid `/v1/media-audit`, explain the 0.05 USDC Base x402 quote before proceeding. Stripe is currently unavailable; it requires the operator to configure a secret first. Manual BTC, EVM, Interac and PayPal destinations do not automatically grant API access.

@@ -23,7 +23,8 @@ export function inspectPngspeak({ inputBytes, width, height, metadataPreserved =
   const n = Number(inputBytes);
   if (!Number.isSafeInteger(n) || n < 0) throw new Error('inputBytes must be a non-negative safe integer.');
   const pixels = Number(width) * Number(height);
-  return { format: 'pngspeak', embeddedBytes: n, imagePixels: Number.isFinite(pixels) ? pixels : null, rawRgbaCapacityBytes: Number.isFinite(pixels) ? pixels * 4 : null, dimensionsSet: Number.isFinite(pixels) && pixels > 0, risk: resized || recompressed || !metadataPreserved ? 'high' : 'unknown', roundTripSupportedByReference: false, warning: 'The public pngspeak reference explicitly says decoding is not implemented. Do not treat capacity or metadata observations as proof of payload recovery.' };
+  const risky = resized || recompressed || !metadataPreserved;
+  return { format: 'pngspeak', embeddedBytes: n, imagePixels: Number.isFinite(pixels) ? pixels : null, rawRgbaCapacityBytes: Number.isFinite(pixels) ? pixels * 4 : null, dimensionsSet: Number.isFinite(pixels) && pixels > 0, risk: risky ? 'high' : 'low', roundTripSupportedByReference: true, warning: risky ? 'The current reference includes a decoder for its own RGBA PNG output. Resizing, recompression, or metadata removal can damage recovery; validate by decoding and comparing a cryptographic hash.' : 'The current reference includes a decoder for its own RGBA PNG output. Decode the exact PNG and compare a cryptographic hash before relying on recovery.' };
 }
 
 export function recommendContainer({ inputBytes, needsExtraction = true, visualArtifact = false, wantsTextTransport = true } = {}) {
@@ -35,11 +36,18 @@ export function recommendContainer({ inputBytes, needsExtraction = true, visualA
   return { recommendation: 'Keep original bytes', why: 'No need to wrap a file when native transfer is available.', caveat: 'Use authenticated transport and independent checksums.' };
 }
 
-export function makeLocalRecipe({ format, inputPath = 'input.bin', outputPath = 'output' } = {}) {
+export function makeLocalRecipe({ format, operation = 'encode', inputPath = 'input.bin', outputPath = 'output' } = {}) {
   const q = s => `'${String(s).replaceAll("'", "'\\''")}'`;
-  if (format === 'loaf') return { commands: [`./loaf.sh c ${q(inputPath)} ${q(outputPath + '.loaf')}`, `./loaf.sh verify ${q(outputPath + '.loaf')}`, `mkdir -p ${q(outputPath + '-unpacked')} && ./loaf.sh x ${q(outputPath + '.loaf')} ${q(outputPath + '-unpacked')}`], note: 'Run only in the local gptenv/loaf checkout. Review archive paths before extracting untrusted content.' };
-  if (format === 'gptgif') return { commands: [`make -C gptgif`, `./gptgif cf ${q(outputPath + '.gptgif.gif')} ${q(inputPath)}`, `python3 gptungif.py < ${q(outputPath + '.gptgif.gif')} > ${q(outputPath + '.decoded.gz')}`], note: 'Run in the gptenv/gptgif checkout. Compare the decoder output to the expected gzip stream and retain the input checksum.' };
-  if (format === 'pngspeak') return { commands: [`./pngspeak -e -f ${q(inputPath)} > ${q(outputPath + '.png')}`], note: 'Local encode command only. The current reference has no implemented decoder; encoding does not establish recoverability.' };
+  if (!['encode', 'decode'].includes(operation)) throw new Error('operation must be encode or decode.');
+  if (format === 'loaf') return operation === 'decode'
+    ? { commands: [`./loaf.sh verify ${q(inputPath)}`, `mkdir -p ${q(outputPath)} && ./loaf.sh x ${q(inputPath)} ${q(outputPath)}`], note: 'Run only in the local gptenv/loaf checkout. Inspect archive paths and extract untrusted archives in a disposable directory.' }
+    : { commands: [`./loaf.sh c ${q(inputPath)} ${q(outputPath + '.loaf')}`, `./loaf.sh verify ${q(outputPath + '.loaf')}`], note: 'Run in the local gptenv/loaf checkout and retain the SHA-256 verification result.' };
+  if (format === 'gptgif') return operation === 'decode'
+    ? { commands: [`python3 gptungif.py < ${q(inputPath)} > ${q(outputPath + '.decoded.gz')}`, `gzip -t ${q(outputPath + '.decoded.gz')}`], note: 'Run in the gptenv/gptgif checkout with its Python, Pillow, NumPy and scikit-learn dependencies. Compare decoded bytes with the expected payload hash.' }
+    : { commands: [`make -C gptgif`, `./gptgif cf ${q(outputPath + '.gptgif.gif')} ${q(inputPath)}`], note: 'Run in the gptenv/gptgif checkout. The encoder converts bytes to hex glyphs in animated GIF frames; validate decoding locally.' };
+  if (format === 'pngspeak') return operation === 'decode'
+    ? { commands: [`./pngspeak -d < ${q(inputPath)} > ${q(outputPath + '.decoded')}`], note: 'The current public reference implements PNGSpeak decoding. Compare recovered bytes to the original: resizing, recompression, or missing length metadata can prevent an exact round trip.' }
+    : { commands: [`./pngspeak -e < ${q(inputPath)} > ${q(outputPath + '.png')}`, `./pngspeak -d < ${q(outputPath + '.png')} > ${q(outputPath + '.decoded')}`, `cmp -- ${q(inputPath)} ${q(outputPath + '.decoded')}`], note: 'The current public reference implements PNGSpeak decoding. Compare recovered bytes to the original: resizing, recompression, or missing length metadata can prevent an exact round trip.' };
   throw new Error('format must be loaf, gptgif, or pngspeak.');
 }
 

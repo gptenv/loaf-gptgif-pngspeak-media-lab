@@ -1,18 +1,22 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "loaf-gptgif-pngspeak-media-lab",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Media format workflows for LoaF, gptgif and pngspeak, with transcripts and web research.",
-  "author": { "name": "Jeremy Carter" },
+  "author": {
+    "name": "Jeremy Carter"
+  },
   "extensions": {
     "com.openai": {
       "interface": {
-        "displayName": "LoaF · gptgif · pngspeak Media Lab",
+        "displayName": "LoaF \u00b7 gptgif \u00b7 pngspeak Media Lab",
         "shortDescription": "Inspect and plan media workflows",
         "longDescription": "A toolbox for LoaF archive checks, gptgif frame estimates, pngspeak recovery risk, format selection, local packaging recipes, WebVTT parsing, transcript clip hooks, creator copy, and robots-aware public crawl planning. Binary media is not uploaded or stored.",
         "developerName": "Jeremy Carter",
         "category": "Productivity",
-        "capabilities": ["Interactive"],
+        "capabilities": [
+          "Interactive"
+        ],
         "defaultPrompt": "Help me inspect or plan a media workflow using LoaF, gptgif or pngspeak. I will run local encode/decode commands myself and validate outputs before sharing."
       }
     }
