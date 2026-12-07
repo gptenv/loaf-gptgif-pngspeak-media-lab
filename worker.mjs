@@ -13,7 +13,7 @@ const paymentScheme = new ExactEvmScheme();
 const paymentServer = new x402ResourceServer(new HTTPFacilitatorClient({url:'https://facilitator.payai.network'})).register('eip155:8453',paymentScheme);
 let merchant;
 let pay;
-app.get('/health',c=>c.json({ok:true,service:'loaf-gptgif-pngspeak-media-lab',version:'0.1.1'}));
+app.get('/health',c=>c.json({ok:true,service:'loaf-gptgif-pngspeak-media-lab',version:'0.2.0'}));
 app.get('/payments',c=>c.html(paymentsHtml()));
 app.post('/v1/stripe-checkout',async c=>createStripeCheckout(c.env,c.req.raw));
 app.get('/example',c=>c.json({sample:{inputBytes:25000,loaf:inspectLoaf('invalid'),gptgif:planGptgif({inputBytes:25000}),pngspeak:inspectPngspeak({inputBytes:25000,width:256,height:256}),recommendation:recommendContainer({inputBytes:25000,needsExtraction:true})}}));

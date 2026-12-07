@@ -1,10 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {inspectLoaf,planGptgif,inspectPngspeak,recommendContainer,makeLocalRecipe,summarizeTranscript,parseVtt,generateCreatorPack} from '../analysis.mjs';
+import {inspectLoaf,planGptgif,inspectPngspeak,recommendContainer,makeLocalRecipe,summarizeTranscript,parseVtt,generateCreatorPack,planMediaTransfer} from '../analysis.mjs';
 
 test('LoaF checksum follows the reference ASCII-hex payload rule',()=>{const payload='deadbeef';const hash=createHash('sha256').update(payload,'ascii').digest('hex');assert.equal(inspectLoaf(`SHA256(-)=${hash} ${payload}`).checksumValid,true);assert.equal(inspectLoaf(`SHA256(-)=${'0'.repeat(64)} ${payload}`).checksumValid,false);});
 test('gptgif plan uses 80x60 glyph capacity',()=>{const r=planGptgif({inputBytes:2400});assert.equal(r.charsPerFrame,4800);assert.equal(r.hexCharacters,4800);assert.equal(r.frames,1);});
+test('media transfer planner compares direct, LoaF, PNGSpeak and gptgif estimates',()=>{const p=planMediaTransfer({inputBytes:1024,gzipRatio:0.5});assert.equal(p.formats.loaf.payloadBytes,512);assert.equal(p.formats.loaf.hexCharacters,1024);assert.equal(p.formats.pngspeak.minimumSquareDimensions,'16x16');assert.equal(p.formats.pngspeak.pixelSlackBytes,0);assert.equal(p.formats.direct.transferMiB,0.001);assert.equal(p.formats.gptgif.frames,1);assert.throws(()=>planMediaTransfer({inputBytes:-1}));});
 test('pngspeak detects round-trip risk while recognizing the implemented decoder',()=>{assert.equal(inspectPngspeak({inputBytes:30,width:10,height:10,metadataPreserved:true}).roundTripSupportedByReference,true);assert.equal(inspectPngspeak({inputBytes:30,width:10,height:10,metadataPreserved:true}).risk,'low');assert.equal(inspectPngspeak({inputBytes:30,width:10,height:10,resized:true}).risk,'high');});
 test('container chooser prefers LoaF for extractable archives',()=>{assert.equal(recommendContainer({inputBytes:100,needsExtraction:true}).recommendation,'LoaF');});
 test('recipes quote paths and do not claim to execute',()=>{const r=makeLocalRecipe({format:'loaf',inputPath:"a file's.txt"});assert.match(r.commands[0],/\\'/);const png=makeLocalRecipe({format:'pngspeak',inputPath:'sample.png',outputPath:'round-trip'});assert.equal(png.commands.length,3);assert.match(png.commands[1],/-d/);});

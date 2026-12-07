@@ -27,6 +27,30 @@ export function inspectPngspeak({ inputBytes, width, height, metadataPreserved =
   return { format: 'pngspeak', embeddedBytes: n, imagePixels: Number.isFinite(pixels) ? pixels : null, rawRgbaCapacityBytes: Number.isFinite(pixels) ? pixels * 4 : null, dimensionsSet: Number.isFinite(pixels) && pixels > 0, risk: risky ? 'high' : 'low', roundTripSupportedByReference: true, warning: risky ? 'The current reference includes a decoder for its own RGBA PNG output. Resizing, recompression, or metadata removal can damage recovery; validate by decoding and comparing a cryptographic hash.' : 'The current reference includes a decoder for its own RGBA PNG output. Decode the exact PNG and compare a cryptographic hash before relying on recovery.' };
 }
 
+export function planMediaTransfer({ inputBytes, gzipRatio = 0.65, frameDelayCs = 30 } = {}) {
+  const n = Number(inputBytes);
+  const ratio = Number(gzipRatio);
+  if (!Number.isSafeInteger(n) || n < 0) throw new Error('inputBytes must be a non-negative safe integer.');
+  if (!Number.isFinite(ratio) || ratio < 0.05 || ratio > 1) throw new Error('gzipRatio must be between 0.05 and 1.');
+  const compressedBytes = Math.ceil(n * ratio);
+  const pngSide = Math.ceil(Math.sqrt(Math.ceil(n / 4)));
+  const pngPixels = pngSide * pngSide;
+  const gif = planGptgif({ inputBytes: n, frameDelayCs });
+  const transferMiB = n / (1024 * 1024);
+  return {
+    inputBytes: n,
+    assumedGzipRatio: ratio,
+    formats: {
+      loaf: { payloadBytes: compressedBytes, hexCharacters: compressedBytes * 2, archive: 'gzip-compressed tar; supports listing/extraction with reference CLI' },
+      gptgif: { ...gif, estimatedGifBytes: null, note: 'Animated visual transport; actual GIF bytes depend on image encoding and are not predicted.' },
+      pngspeak: { minimumSquareDimensions: `${pngSide}x${pngSide}`, rgbaCapacityBytes: pngPixels * 4, pixelSlackBytes: pngPixels * 4 - n, warning: 'PNG metadata and exact dimensions must survive; validate decoded hash.' },
+      direct: { bytes: n, transferMiB: Number(transferMiB.toFixed(3)), note: 'Usually simplest for ordinary file transfer; use these encodings when text transport, checksums, or visual embedding is required.' }
+    },
+    recommendation: n <= 256 * 1024 ? 'For small text-channel payloads, compare LoaF and PNGSpeak; choose gptgif only when a visual artifact is useful.' : 'Prefer direct binary transfer or LoaF when a text-only channel is required; gptgif will need many full-size frames.',
+    assumptions: ['Compression is an estimate supplied by the caller.', 'No source bytes were uploaded, transformed, or stored.']
+  };
+}
+
 export function recommendContainer({ inputBytes, needsExtraction = true, visualArtifact = false, wantsTextTransport = true } = {}) {
   const n = Number(inputBytes);
   if (!Number.isSafeInteger(n) || n < 0) throw new Error('inputBytes must be a non-negative safe integer.');

@@ -10,6 +10,7 @@ The service never accepts or stores binary media. Local recipes run against the 
 - `plan_gptgif`: estimate frame count, duration and raw raster work from input size.
 - `inspect_pngspeak_risk`: estimate raw RGBA capacity and report round-trip risk.
 - `choose_container`, `compare_format_costs`: select or compare formats.
+- `plan_media_transfer`: compare ordinary binary transfer with estimated LoaF, PNGSpeak and gptgif size/dimension costs. It uses only input byte counts and a caller-supplied compression estimate; it never uploads or stores files.
 - `make_local_recipe`, `plan_media_bundle`: produce local encode, decode, verify, and packaging commands/manifests.
 - `rank_transcript_moments`, `parse_vtt`, `build_creator_pack`: transform supplied text and captions into clip hooks and draft copy.
 - `plan_public_site_crawl`: create a robots-aware public crawl plan. It does not execute or evade bot protections.

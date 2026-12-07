@@ -22,3 +22,4 @@ Use the MCP tools to inspect and plan a media operation:
 - pngspeak stores bytes in RGBA pixels and an iTXt length hint. The current reference code implements decoding, though its README is stale. Resizing, metadata removal, recompression, or unsupported PNG filters can prevent exact recovery; compare hashes.
 
 For paid `/v1/media-audit`, explain the 0.05 USDC Base x402 quote before proceeding. Stripe is currently unavailable; it requires the operator to configure a secret first. Manual BTC, EVM, Interac and PayPal destinations do not automatically grant API access.
+- `plan_media_transfer` compares direct bytes, estimated LoaF payload size, minimum square PNGSpeak dimensions, and gptgif frame count without receiving files. Treat compression ratio as an estimate.
