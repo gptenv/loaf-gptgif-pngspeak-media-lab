@@ -7,7 +7,8 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 ## Toolset
 
 - `inspect_loaf`: verify a LoaF one-line header and checksum.
-- `decode_loaf`: verify the LoaF checksum and single-file USTAR structure, then return recovered bytes and SHA-256 without writing or extracting paths.
+- `encode_loaf_bundle`: package up to 100 files (256 KiB total) with validated relative paths into one LoaF archive.
+- `decode_loaf`: verify a LoaF checksum and USTAR entries, then return a file manifest and gzip-tar payload; it never extracts paths.
 - `inspect_media_file`: report size, format guess and SHA-256 for a base64 file.
 - `encode_pngspeak`, `decode_pngspeak`: encode/decode PNGSpeak-compatible RGBA PNGs.
 - `encode_gptgif`: render up to 8 KiB as a 640×480 hex-glyph GIF that matches the reference encoder's pixel output; exact recovery is not guaranteed by the current reference decoder.
@@ -23,13 +24,13 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 
 ## Format limits
 
-- LoaF is a SHA-256 label over ASCII hex that represents a gzipped tar archive. Checksum verification and bounded in-memory decoding of one-file archives are available here; no output path is written by the Worker.
+- LoaF is a SHA-256 label over ASCII hex that represents a gzipped tar archive. The Worker verifies and decodes safe regular-file USTAR entries in memory, supports up to 100 files and 256 KiB total, and can return the original gzip-tar for local extraction. It rejects links and special tar entries and never writes paths.
 - gptgif renders hexadecimal glyphs into animated GIF frames. The plan uses the reference dimensions and character capacity; visual decode uses a classifier and should be validated locally.
 - pngspeak writes arbitrary bytes into RGBA PNG pixel values and records the original byte length in an iTXt chunk. The Worker encoder output decodes in the reference decoder. Resizing, image recompression, metadata removal, or unsupported PNG filters can break recovery; compare output hashes before relying on it.
 
 ## MCP
 
-The REST file endpoints accept JSON with a `dataBase64` string; see `/openapi.json` and `/v1/file-limits` for routes and caps. The gptgif encoder matches reference frames, but the existing decoder uses KMeans and cannot guarantee exact recovery.
+The REST file endpoints accept JSON with `dataBase64`, LoaF text, or a file list; see `/openapi.json` and `/v1/file-limits` for routes and caps. The gptgif encoder matches reference frames, but the existing decoder uses KMeans and cannot guarantee exact recovery.
 
 Configure the hosted service after deployment:
 

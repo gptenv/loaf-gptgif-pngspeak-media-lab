@@ -76,17 +76,68 @@ export async function decodePngspeakBase64(input) {
   return {bytes:reconstructed.subarray(0,expectedLength),mimeType:'application/octet-stream',width,height,sourceBytes:expectedLength};
 }
 
+const MAX_LOAF_FILES=100;
+const MAX_LOAF_TEXT_CHARS=1_500_000;
+
+function safeArchivePath(value){
+  if(typeof value!=='string'||!value||value.length>512||value.startsWith('/')||value.includes('\\')||value.includes('\0')||value.includes(':'))throw new Error('LoaF paths must be safe relative paths using forward slashes.');
+  const parts=value.split('/');
+  if(parts.some(part=>!part||part==='.'||part==='..'||/[. ]$/.test(part)))throw new Error('LoaF paths must be safe relative paths without empty, dot, parent, or Windows-ambiguous path segments.');
+  if(new TextEncoder().encode(value).length>255)throw new Error('LoaF paths must fit within the 255-byte USTAR path limit.');
+  return value;
+}
+
+function writeTarHeader(path,size){
+  const encoded=new TextEncoder().encode(path);let split=-1;
+  if(encoded.length>100){
+    for(let i=path.lastIndexOf('/');i>0;i=path.lastIndexOf('/',i-1)){
+      const prefix=new TextEncoder().encode(path.slice(0,i)),name=new TextEncoder().encode(path.slice(i+1));
+      if(prefix.length<=155&&name.length<=100){split=i;break;}
+    }
+    if(split<0)throw new Error('LoaF path cannot be represented in the USTAR name and prefix fields.');
+  }
+  const header=new Uint8Array(512);const encoder=new TextEncoder();
+  const put=(text,offset,length)=>header.set(encoder.encode(text).subarray(0,length),offset);
+  const putBytes=(bytes,offset)=>header.set(bytes,offset);
+  const oct=(n,length)=>n.toString(8).padStart(length-1,'0')+'\0';
+  putBytes(encoder.encode(split<0?path:path.slice(split+1)),0);
+  put(oct(0o644,8),100,8);put(oct(0,8),108,8);put(oct(0,8),116,8);put(oct(size,12),124,12);put(oct(0,12),136,12);
+  header.fill(32,148,156);header[156]=48;put('ustar\0',257,6);put('00',263,2);
+  if(split>=0)putBytes(encoder.encode(path.slice(0,split)),345);
+  let sum=0;for(const byte of header)sum+=byte;
+  put(sum.toString(8).padStart(6,'0')+'\0 ',148,8);
+  return header;
+}
+
+async function encodeLoafFiles(entries){
+  if(!Array.isArray(entries)||entries.length<1||entries.length>MAX_LOAF_FILES)throw new Error(`LoaF bundles must contain 1 to ${MAX_LOAF_FILES} files.`);
+  const paths=new Set(),parts=[];let total=0;
+  for(const entry of entries){
+    const path=safeArchivePath(entry?.path);
+    if(paths.has(path))throw new Error(`LoaF bundle contains duplicate path: ${path}`);
+    paths.add(path);
+    const bytes=toBytes(entry.dataBase64,`file ${path}`);total+=bytes.length;
+    if(total>MAX_SOURCE_BYTES)throw new Error(`LoaF bundle exceeds the ${MAX_SOURCE_BYTES}-byte total source limit.`);
+    parts.push(writeTarHeader(path,bytes.length),bytes,new Uint8Array((512-(bytes.length%512))%512));
+  }
+  const tar=concat(...parts,new Uint8Array(1024));
+  const gzip=await compress(tar,'gzip');
+  const hex=[...gzip].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(hex)));
+  const hash=[...digest].map(byte=>byte.toString(16).padStart(2,'0')).join('');
+  return {text:`SHA256(-)=${hash} ${hex}`,mimeType:'text/plain',sourceBytes:total,encodedBytes:gzip.length,files:entries.length,format:'LoaF'};
+}
+
+export async function encodeLoafBundle(files){
+  if(!Array.isArray(files))throw new Error('files must be an array of {path,dataBase64} entries.');
+  return encodeLoafFiles(files);
+}
+
 export async function encodeLoafBase64(input,{filename='media.bin'}={}){
   const source=toBytes(input);
   const name=String(filename).replace(/^.*[\\/]/,'').replace(/[^A-Za-z0-9._-]/g,'_').slice(0,100)||'media.bin';
-  const tarHeader=new Uint8Array(512);const put=(text,offset,length)=>tarHeader.set(new TextEncoder().encode(text).subarray(0,length),offset);const oct=(n,len)=>n.toString(8).padStart(len-1,'0')+'\0';
-  put(name,0,100);put(oct(0o644,8),100,8);put(oct(0,8),108,8);put(oct(0,8),116,8);put(oct(source.length,12),124,12);put(oct(0,12),136,12);tarHeader.fill(32,148,156);put('0',156,1);put('ustar\0',257,6);put('00',263,2);let sum=tarHeader.reduce((a,b)=>a+b,0);put(sum.toString(8).padStart(6,'0')+'\0 ',148,8);
-  const padding=new Uint8Array((512-(source.length%512))%512);const tar=concat(tarHeader,source,padding,new Uint8Array(1024));
-  const gz=await compress(tar,'gzip');
-  const hex=[...gz].map(x=>x.toString(16).padStart(2,'0')).join('');
-  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(hex)));
-  const hash=[...digest].map(x=>x.toString(16).padStart(2,'0')).join('');
-  return {text:`SHA256(-)=${hash} ${hex}`,mimeType:'text/plain',sourceBytes:source.length,encodedBytes:hex.length/2,filename:name,format:'LoaF'};
+  const result=await encodeLoafFiles([{path:name,dataBase64:base64(source)}]);
+  return {...result,filename:name};
 }
 
 function readTarOctal(header,offset,length,label){
@@ -97,47 +148,75 @@ function readTarOctal(header,offset,length,label){
   return value;
 }
 
+function readTarString(header,offset,length,label){
+  const field=header.subarray(offset,offset+length),end=field.indexOf(0);
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(field.subarray(0,end<0?length:end));}
+  catch{throw new Error(`LoaF tar ${label} is not valid UTF-8.`);}
+}
+
 async function gunzipBounded(bytes,maxOutputBytes){
   let reader;
   try{reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();}
   catch{throw new Error('LoaF payload is not a valid gzip stream.');}
   const chunks=[];let size=0;
   try{
-    while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>maxOutputBytes){await reader.cancel();throw new Error('LoaF archive expands beyond the supported single-file size limit.');}chunks.push(value);}
-  }catch(error){if(error instanceof Error&&error.message.includes('supported single-file'))throw error;throw new Error('LoaF payload is not a valid gzip stream.');}
+    while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>maxOutputBytes){await reader.cancel();throw new Error('LoaF archive expands beyond the supported bundle limits.');}chunks.push(value);}
+  }catch(error){if(error instanceof Error&&error.message.includes('supported bundle'))throw error;throw new Error('LoaF payload is not a valid gzip stream.');}
   return concat(...chunks);
 }
 
 export async function decodeLoafText(value){
-  if(typeof value!=='string'||value.length>600_000)throw new Error('LoaF content must be a single-line archive within the 600,000-character limit.');
+  if(typeof value!=='string'||value.length>MAX_LOAF_TEXT_CHARS)throw new Error(`LoaF content must be a single-line archive within the ${MAX_LOAF_TEXT_CHARS}-character limit.`);
   const match=value.trim().match(/^SHA256\(-\)=([0-9a-f]{64}) ([0-9a-f]+)$/);
   if(!match||match[2].length%2)throw new Error('Expected one line: SHA256(-)=<64 lowercase hex> <even-length hex data>.');
   const payloadHex=match[2];
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payloadHex)));
-  const actual=[...digest].map(x=>x.toString(16).padStart(2,'0')).join('');
+  const actual=[...digest].map(byte=>byte.toString(16).padStart(2,'0')).join('');
   if(actual!==match[1])throw new Error('LoaF SHA-256 checksum mismatch.');
   const compressed=new Uint8Array(payloadHex.length/2);
   for(let i=0;i<compressed.length;i++)compressed[i]=Number.parseInt(payloadHex.slice(i*2,i*2+2),16);
-  const tar=await gunzipBounded(compressed,MAX_SOURCE_BYTES+2048);
-  if(tar.length<1536||tar.length%512!==0)throw new Error('LoaF gzip data does not contain the expected single-file USTAR archive.');
-  const header=tar.subarray(0,512);
-  if(new TextDecoder().decode(header.subarray(257,263))!=='ustar\0')throw new Error('LoaF archive does not contain a USTAR header.');
-  const checksum=readTarOctal(header,148,8,'checksum');
-  let headerSum=0;for(let i=0;i<header.length;i++)headerSum+=i>=148&&i<156?32:header[i];
-  if(checksum!==headerSum)throw new Error('LoaF tar header checksum mismatch.');
-  const nameEnd=header.subarray(0,100).indexOf(0);
-  const filename=new TextDecoder('utf-8',{fatal:true}).decode(header.subarray(0,nameEnd<0?100:nameEnd));
-  if(!filename||filename==='.'||filename==='..'||filename.includes('/')||filename.includes('\\'))throw new Error('LoaF archive filename is not a safe basename.');
-  const type=header[156];if(type!==0&&type!==48)throw new Error('LoaF archive contains an unsupported tar entry type.');
-  const size=readTarOctal(header,124,12,'size');
-  if(size>MAX_SOURCE_BYTES)throw new Error(`LoaF file exceeds the ${MAX_SOURCE_BYTES}-byte source limit.`);
-  const dataStart=512,dataEnd=dataStart+size,archiveEnd=dataStart+Math.ceil(size/512)*512;
-  if(archiveEnd+1024>tar.length)throw new Error('LoaF archive is truncated or missing its end markers.');
-  if(tar.subarray(archiveEnd,archiveEnd+1024).some(byte=>byte!==0)||tar.subarray(archiveEnd+1024).some(byte=>byte!==0))throw new Error('LoaF archive contains unexpected trailing data or additional entries.');
-  const bytes=tar.slice(dataStart,dataEnd);
-  const fileDigest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
-  const sha256=[...fileDigest].map(x=>x.toString(16).padStart(2,'0')).join('');
-  return {filename,bytes,sourceBytes:bytes.length,sha256,format:'LoaF',mimeType:'application/octet-stream',checksumValid:true,archiveEntries:1};
+  const tar=await gunzipBounded(compressed,MAX_SOURCE_BYTES+MAX_LOAF_FILES*1024+2048);
+  if(tar.length<1536||tar.length%512!==0)throw new Error('LoaF gzip data does not contain a valid USTAR archive.');
+  const files=[],directories=[],seen=new Set();let offset=0,total=0,terminated=false;
+  while(offset+512<=tar.length){
+    const header=tar.subarray(offset,offset+512);
+    if(header.every(byte=>byte===0)){
+      if(offset+1024>tar.length||tar.subarray(offset,offset+1024).some(byte=>byte!==0)||tar.subarray(offset+1024).some(byte=>byte!==0))throw new Error('LoaF archive has invalid end markers or trailing data.');
+      terminated=true;break;
+    }
+    const magic=readTarString(header,257,6,'magic'),posixUstar=magic==='ustar';
+    if(!posixUstar&&magic!=='ustar ')throw new Error('LoaF archive does not contain a supported USTAR/GNU tar header.');
+    const checksum=readTarOctal(header,148,8,'checksum');let headerSum=0;
+    for(let i=0;i<header.length;i++)headerSum+=i>=148&&i<156?32:header[i];
+    if(checksum!==headerSum)throw new Error('LoaF tar header checksum mismatch.');
+    const name=readTarString(header,0,100,'name'),prefix=posixUstar?readTarString(header,345,155,'prefix'):'';
+    const type=header[156],rawPath=prefix?`${prefix}/${name}`:name;
+    const path=safeArchivePath(type===53?rawPath.replace(/\/$/,''):rawPath);
+    if(seen.size>=MAX_LOAF_FILES)throw new Error(`LoaF archive exceeds the ${MAX_LOAF_FILES}-entry limit.`);
+    if(seen.has(path))throw new Error(`LoaF archive contains duplicate path: ${path}`);
+    seen.add(path);
+    const size=readTarOctal(header,124,12,'size');
+    if(type!==0&&type!==48&&type!==53)throw new Error('LoaF archive contains an unsupported link, extension, or special tar entry.');
+    if(type===53&&size!==0)throw new Error('LoaF directory entry unexpectedly contains file data.');
+    if(type!==53){
+      if(files.length>=MAX_LOAF_FILES)throw new Error(`LoaF archive exceeds the ${MAX_LOAF_FILES}-file limit.`);
+      total+=size;if(total>MAX_SOURCE_BYTES)throw new Error(`LoaF archive exceeds the ${MAX_SOURCE_BYTES}-byte total source limit.`);
+    }
+    const dataStart=offset+512,dataEnd=dataStart+size,next=dataStart+Math.ceil(size/512)*512;
+    if(dataEnd>tar.length||next>tar.length)throw new Error('LoaF tar entry is truncated.');
+    if(type===53)directories.push(path);
+    else{
+      const bytes=tar.slice(dataStart,dataEnd),fileDigest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      files.push({path,bytes,sourceBytes:size,sha256:[...fileDigest].map(byte=>byte.toString(16).padStart(2,'0')).join(''),mimeType:'application/octet-stream'});
+    }
+    offset=next;
+  }
+  if(!terminated)throw new Error('LoaF archive is missing its two-block end marker.');
+  if(files.length===0)throw new Error('LoaF archive contains no regular files.');
+  const filePaths=new Set(files.map(file=>file.path));
+  for(const path of [...files.map(file=>file.path),...directories]){const parts=path.split('/');for(let i=1;i<parts.length;i++)if(filePaths.has(parts.slice(0,i).join('/')))throw new Error('LoaF archive contains a file used as a parent directory.');}
+  const archiveBytes=compressed;
+  return {files,directories,sourceBytes:total,archiveEntries:files.length+directories.length,checksumValid:true,archiveBytes,archiveMimeType:'application/gzip',format:'LoaF',...(files.length===1?{filename:files[0].path,bytes:files[0].bytes,sha256:files[0].sha256,mimeType:'application/octet-stream'}: {})};
 }
 
 export async function inspectBase64File(input,{filename='media.bin',format='auto'}={}){
@@ -175,4 +254,4 @@ export async function encodeGptgifBase64(input){
   return {bytes,mimeType:'image/gif',width,height,frames:Math.max(1,Math.ceil(hex.length/capacity)),sourceBytes:source.length,referenceCompatibleVisualEncoding:true};
 }
 
-export const FILE_LIMITS={maxSourceBytes:MAX_SOURCE_BYTES,maxBase64Characters:MAX_BASE64_CHARS,maxGptgifSourceBytes:8192};
+export const FILE_LIMITS={maxSourceBytes:MAX_SOURCE_BYTES,maxBase64Characters:MAX_BASE64_CHARS,maxGptgifSourceBytes:8192,maxLoafFiles:MAX_LOAF_FILES,maxLoafTextCharacters:MAX_LOAF_TEXT_CHARS};
