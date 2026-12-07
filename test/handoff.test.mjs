@@ -29,6 +29,16 @@ test('manifest comparison identifies exact-content moves and leaves duplicate ma
   assert.equal(result.ok,false);
 });
 
+test('manifest comparison rejects inconsistent sizes for an otherwise matching content hash',()=>{
+  const sha256='d'.repeat(64);
+  const result=compareHandoffManifests(
+    {files:[{path:'old/scene.mov',size:10,sha256}]},
+    {files:[{path:'new/scene.mov',size:11,sha256}]}
+  );
+  assert.deepEqual(result.exactContentMoves,[]);
+  assert.deepEqual(result.inconsistentContentMatches,[{from:'old/scene.mov',to:'new/scene.mov',expectedSize:10,receivedSize:11,sha256}]);
+});
+
 test('manifest comparison rejects unsafe relative paths and bad checksums',()=>{
   assert.throws(()=>compareHandoffManifests({files:[{path:'../secret',size:0,sha256:'a'.repeat(64)}]},{files:[]}),/Unsafe relative/);
   assert.throws(()=>compareHandoffManifests({files:[{path:'x',size:0,sha256:'bad'}]},{files:[]}),/invalid SHA-256/);

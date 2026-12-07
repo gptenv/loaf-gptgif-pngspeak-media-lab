@@ -50,16 +50,19 @@ export function compareHandoffManifests(expected, received) {
   const expectedByHash=new Map(),receivedByHash=new Map();
   for(const path of missing){const file=left.byPath.get(path);if(!expectedByHash.has(file.sha256))expectedByHash.set(file.sha256,[]);expectedByHash.get(file.sha256).push(file);}
   for(const path of extra){const file=right.byPath.get(path);if(!receivedByHash.has(file.sha256))receivedByHash.set(file.sha256,[]);receivedByHash.get(file.sha256).push(file);}
-  const exactContentMoves=[],ambiguousContentMoves=[];
+  const exactContentMoves=[],ambiguousContentMoves=[],inconsistentContentMatches=[];
   for(const [sha256,expectedFiles] of expectedByHash){
     const receivedFiles=receivedByHash.get(sha256);if(!receivedFiles)continue;
-    if(expectedFiles.length===1&&receivedFiles.length===1){exactContentMoves.push({from:expectedFiles[0].path,to:receivedFiles[0].path,size:expectedFiles[0].size,sha256});}
+    if(expectedFiles.length===1&&receivedFiles.length===1){
+      if(expectedFiles[0].size===receivedFiles[0].size)exactContentMoves.push({from:expectedFiles[0].path,to:receivedFiles[0].path,size:expectedFiles[0].size,sha256});
+      else inconsistentContentMatches.push({from:expectedFiles[0].path,to:receivedFiles[0].path,expectedSize:expectedFiles[0].size,receivedSize:receivedFiles[0].size,sha256});
+    }
     else ambiguousContentMoves.push({sha256,expectedPaths:expectedFiles.map(file=>file.path).sort(),receivedPaths:receivedFiles.map(file=>file.path).sort()});
   }
-  exactContentMoves.sort((a,b)=>a.from.localeCompare(b.from));ambiguousContentMoves.sort((a,b)=>a.sha256.localeCompare(b.sha256));
+  exactContentMoves.sort((a,b)=>a.from.localeCompare(b.from));ambiguousContentMoves.sort((a,b)=>a.sha256.localeCompare(b.sha256));inconsistentContentMatches.sort((a,b)=>a.from.localeCompare(b.from));
   const expectedFiles=[...left.byPath.values()],receivedFiles=[...right.byPath.values()];
   const expectedBytes=byteTotal(expectedFiles),receivedBytes=byteTotal(receivedFiles);
-  return {ok:missing.length===0&&extra.length===0&&modified.length===0&&left.issues.length===0&&right.issues.length===0,expected:{files:expectedFiles.length,bytes:expectedBytes,duplicateContent:duplicateGroups(expectedFiles)},received:{files:receivedFiles.length,bytes:receivedBytes,duplicateContent:duplicateGroups(receivedFiles)},missing,extra,modified,exactContentMoves,ambiguousContentMoves,moveDetection:'A move suggestion requires a unique unmatched SHA-256 on both sides. It is an exact-content match, not proof of file identity; ambiguous duplicates require manual review.',manifestIssues:{expected:left.issues,received:right.issues},privacy:'Only manifest metadata was compared. File bytes were not uploaded or opened by this tool.'};
+  return {ok:missing.length===0&&extra.length===0&&modified.length===0&&left.issues.length===0&&right.issues.length===0,expected:{files:expectedFiles.length,bytes:expectedBytes,duplicateContent:duplicateGroups(expectedFiles)},received:{files:receivedFiles.length,bytes:receivedBytes,duplicateContent:duplicateGroups(receivedFiles)},missing,extra,modified,exactContentMoves,ambiguousContentMoves,inconsistentContentMatches,moveDetection:'A move suggestion requires a unique unmatched SHA-256 and matching size on both sides. It is an exact-content match, not proof of file identity; ambiguous duplicates require manual review.',manifestIssues:{expected:left.issues,received:right.issues},privacy:'Only manifest metadata was compared. File bytes were not uploaded or opened by this tool.'};
 }
 
 export function validateHandoffManifest(manifest) {

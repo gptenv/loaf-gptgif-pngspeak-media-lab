@@ -52,7 +52,7 @@ npm run handoff -- create --root /path/to/project --manifest /path/to/project-ha
 npm run handoff -- verify --root /path/to/returned-project --manifest /path/to/project-handoff.json --exclude .git
 ```
 
-The create command skips symbolic links and reports them. Verify exits with code `2` when it finds missing, extra or changed files. When a path changes, the report includes an `exactContentMoves` suggestion only if a unique unmatched SHA-256 identifies the same bytes at the new path. Duplicate matches are listed under `ambiguousContentMoves` and need manual review; suggestions do not establish media identity. Add `--exclude PATH` for each cache or folder that should not be included. Use the local CLI for private filenames and hashes; the hosted MCP comparison transmits manifest metadata.
+The create command skips symbolic links and reports them. Verify exits with code `2` when it finds missing, extra or changed files. When a path changes, the report includes an `exactContentMoves` suggestion only if a unique unmatched SHA-256 and file size agree on both sides. Duplicate matches are listed under `ambiguousContentMoves`; size conflicts for a shared hash appear under `inconsistentContentMatches`. Both need manual review; suggestions do not establish media identity. Add `--exclude PATH` for each cache or folder that should not be included. Use the local CLI for private filenames and hashes; the hosted MCP comparison transmits manifest metadata.
 
 ```sh
 npm ci
