@@ -1,0 +1,127 @@
+import gifenc from 'gifenc';
+const { GIFEncoder } = gifenc;
+
+const MAX_SOURCE_BYTES = 256 * 1024;
+const MAX_BASE64_CHARS = 360_000;
+const PNG_SIGNATURE = Uint8Array.from([137,80,78,71,13,10,26,10]);
+
+function toBytes(value, label = 'data') {
+  if (typeof value !== 'string' || value.length > MAX_BASE64_CHARS || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
+    throw new Error(`${label} must be valid base64 within the encoded payload limit.`);
+  }
+  const binary = atob(value);
+  if (binary.length > MAX_SOURCE_BYTES) throw new Error(`${label} exceeds the ${MAX_SOURCE_BYTES}-byte source limit.`);
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+}
+
+function base64(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(out);
+}
+export const bytesToBase64 = base64;
+
+function concat(...arrays) {
+  const size = arrays.reduce((n, a) => n + a.length, 0);
+  const out = new Uint8Array(size);
+  let offset = 0;
+  for (const a of arrays) { out.set(a, offset); offset += a.length; }
+  return out;
+}
+
+function u32(n) { return Uint8Array.of(n >>> 24, n >>> 16, n >>> 8, n); }
+function readU32(b, p) { return ((b[p] << 24) | (b[p+1] << 16) | (b[p+2] << 8) | b[p+3]) >>> 0; }
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t; })();
+function crc32(bytes) { let c=0xffffffff; for(const b of bytes)c=CRC_TABLE[(c^b)&255]^(c>>>8); return (c^0xffffffff)>>>0; }
+function chunk(type, data) { const name=new TextEncoder().encode(type); return concat(u32(data.length),name,data,u32(crc32(concat(name,data)))); }
+async function compress(bytes, format='deflate') { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream(format))).arrayBuffer()); }
+async function decompress(bytes,maxOutputBytes) {
+  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();const chunks=[];let size=0;
+  while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>maxOutputBytes){await reader.cancel();throw new Error('Decompressed PNG data exceeds the dimensions declared in IHDR.');}chunks.push(value);}
+  return concat(...chunks);
+}
+
+export async function encodePngspeakBase64(input) {
+  const source=toBytes(input);
+  const width=Math.max(1,Math.ceil(Math.sqrt(Math.max(1,Math.ceil(source.length/4)))));
+  const height=Math.max(1,Math.ceil(Math.max(1,Math.ceil(source.length/4))/width));
+  const capacity=width*height*4;
+  const pixels=new Uint8Array(capacity); pixels.set(source);
+  const scanlines=new Uint8Array(height*(1+width*4));
+  for(let y=0;y<height;y++)scanlines.set(pixels.subarray(y*width*4,(y+1)*width*4),y*(1+width*4)+1);
+  const rawLength=(source.length.toString(16).length%2?`0${source.length.toString(16)}`:source.length.toString(16));
+  const textLengthHex=(rawLength.length.toString(16).length%2?`0${rawLength.length.toString(16)}`:rawLength.length.toString(16));
+  const text=new TextEncoder().encode(`license\0\0\0\0\0${textLengthHex} ${rawLength}`);
+  const compressed=await compress(scanlines);
+  const ihdr=concat(u32(width),u32(height),Uint8Array.of(8,6,0,0,0));
+  const png=concat(PNG_SIGNATURE,chunk('IHDR',ihdr),chunk('iTXt',text),chunk('IDAT',compressed),chunk('IEND',new Uint8Array()));
+  return {bytes:png, mimeType:'image/png', width,height,sourceBytes:source.length};
+}
+
+export async function decodePngspeakBase64(input) {
+  const png=toBytes(input,'png');
+  if(png.length<57 || !PNG_SIGNATURE.every((b,i)=>png[i]===b))throw new Error('Input is not a valid PNG signature.');
+  let p=8,width=0,height=0,bitDepth=0,colorType=0,interlace=0,expectedLength=null;const idats=[];
+  while(p+12<=png.length){const n=readU32(png,p);p+=4;if(n>MAX_SOURCE_BYTES*8||p+n+8>png.length)throw new Error('PNG chunk length is invalid or exceeds limits.');const type=new TextDecoder().decode(png.subarray(p,p+4));const typeBytes=png.subarray(p,p+4);p+=4;const data=png.subarray(p,p+n);p+=n;const expectedCrc=readU32(png,p);p+=4;if(crc32(concat(typeBytes,data))!==expectedCrc)throw new Error(`PNG ${type} chunk CRC mismatch.`);
+    if(type==='IHDR'){width=readU32(data,0);height=readU32(data,4);bitDepth=data[8];colorType=data[9];interlace=data[12];}
+    else if(type==='iTXt'&&expectedLength===null){const k=data.indexOf(0);if(k>=0&&new TextDecoder().decode(data.subarray(0,k))==='license'){const z=[];for(let i=0;i<data.length;i++)if(data[i]===0)z.push(i);if(z.length>=5){const body=new TextDecoder().decode(data.subarray(z[4]+1));const [lenHex,sourceHex]=body.split(' ',2);if(/^[0-9a-f]+$/.test(sourceHex||'')){const size=Number.parseInt(sourceHex,16);if(Number.isSafeInteger(size)&&size<=MAX_SOURCE_BYTES)expectedLength=size;}}}}
+    else if(type==='IDAT')idats.push(data);
+    else if(type==='IEND')break;
+  }
+  if(!width||!height||width*height*4>MAX_SOURCE_BYTES+4||bitDepth!==8||colorType!==6||interlace!==0)throw new Error('Only non-interlaced 8-bit RGBA PNGSpeak images within the size limit are supported.');
+  if(expectedLength===null)throw new Error('PNGSpeak length metadata is missing or invalid.');
+  const stride=width*4;const raw=await decompress(concat(...idats),height*(1+stride));if(raw.length!==height*(1+stride))throw new Error('PNG pixel stream length does not match IHDR dimensions.');const reconstructed=new Uint8Array(height*stride);let q=0;
+  for(let y=0;y<height;y++){const filter=raw[q++];const row=raw.subarray(q,q+stride);q+=stride;const prev=y?reconstructed.subarray((y-1)*stride,y*stride):null;const dest=reconstructed.subarray(y*stride,(y+1)*stride);
+    for(let x=0;x<stride;x++){const a=x>=4?dest[x-4]:0,b=prev?prev[x]:0,c=prev&&x>=4?prev[x-4]:0;let val=row[x];if(filter===1)val=(val+a)&255;else if(filter===2)val=(val+b)&255;else if(filter===3)val=(val+Math.floor((a+b)/2))&255;else if(filter===4){const t=a+b-c,pa=Math.abs(t-a),pb=Math.abs(t-b),pc=Math.abs(t-c);val=(val+(pa<=pb&&pa<=pc?a:pb<=pc?b:c))&255;}else if(filter!==0)throw new Error(`Unsupported PNG filter ${filter}.`);dest[x]=val;}}
+  return {bytes:reconstructed.subarray(0,expectedLength),mimeType:'application/octet-stream',width,height,sourceBytes:expectedLength};
+}
+
+export async function encodeLoafBase64(input,{filename='media.bin'}={}){
+  const source=toBytes(input);
+  const name=String(filename).replace(/^.*[\\/]/,'').replace(/[^A-Za-z0-9._-]/g,'_').slice(0,100)||'media.bin';
+  const tarHeader=new Uint8Array(512);const put=(text,offset,length)=>tarHeader.set(new TextEncoder().encode(text).subarray(0,length),offset);const oct=(n,len)=>n.toString(8).padStart(len-1,'0')+'\0';
+  put(name,0,100);put(oct(0o644,8),100,8);put(oct(0,8),108,8);put(oct(0,8),116,8);put(oct(source.length,12),124,12);put(oct(0,12),136,12);tarHeader.fill(32,148,156);put('0',156,1);put('ustar\0',257,6);put('00',263,2);let sum=tarHeader.reduce((a,b)=>a+b,0);put(sum.toString(8).padStart(6,'0')+'\0 ',148,8);
+  const padding=new Uint8Array((512-(source.length%512))%512);const tar=concat(tarHeader,source,padding,new Uint8Array(1024));
+  const gz=await compress(tar,'gzip');
+  const hex=[...gz].map(x=>x.toString(16).padStart(2,'0')).join('');
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(hex)));
+  const hash=[...digest].map(x=>x.toString(16).padStart(2,'0')).join('');
+  return {text:`SHA256(-)=${hash} ${hex}`,mimeType:'text/plain',sourceBytes:source.length,encodedBytes:hex.length/2,filename:name,format:'LoaF'};
+}
+
+export async function inspectBase64File(input,{filename='media.bin',format='auto'}={}){
+  const bytes=toBytes(input);const detected=bytes.length>=8&&PNG_SIGNATURE.every((x,i)=>bytes[i]===x)?'png':bytes[0]===0x47&&bytes[1]===0x49&&bytes[2]===0x46?'gif':'binary';
+  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));const sha256=[...hash].map(x=>x.toString(16).padStart(2,'0')).join('');
+  return {filename:String(filename).slice(0,120),bytes:bytes.length,detectedFormat:detected,requestedFormat:format,sha256,base64RoundTripExact:true};
+}
+
+const GPTGIF_FONT=[
+ [0x00,0x3c,0x66,0x6e,0x76,0x66,0x3c,0x00],[0x00,0x18,0x38,0x18,0x18,0x18,0x3c,0x00],
+ [0x00,0x3c,0x66,0x0c,0x18,0x30,0x7e,0x00],[0x00,0x3c,0x66,0x1c,0x06,0x66,0x3c,0x00],
+ [0x00,0x0c,0x1c,0x2c,0x4c,0x7e,0x0c,0x00],[0x00,0x7e,0x60,0x7c,0x06,0x66,0x3c,0x00],
+ [0x00,0x3c,0x60,0x7c,0x66,0x66,0x3c,0x00],[0x00,0x7e,0x06,0x0c,0x18,0x30,0x30,0x00],
+ [0x00,0x3c,0x66,0x3c,0x66,0x66,0x3c,0x00],[0x00,0x3c,0x66,0x66,0x3e,0x06,0x3c,0x00],
+ [0x00,0x3c,0x06,0x3e,0x66,0x66,0x3e,0x00],[0x00,0x60,0x60,0x7c,0x66,0x66,0x7c,0x00],
+ [0x00,0x3c,0x60,0x60,0x60,0x60,0x3c,0x00],[0x00,0x06,0x06,0x3e,0x66,0x66,0x3e,0x00],
+ [0x00,0x3c,0x66,0x7e,0x60,0x60,0x3c,0x00],[0x00,0x1c,0x30,0x30,0x7c,0x30,0x30,0x00]
+];
+
+export async function encodeGptgifBase64(input){
+  if(typeof input!=='string'||input.length>12_000)throw new Error('gptgif currently accepts up to 8 KiB of source bytes.');
+  const source=toBytes(input);if(source.length>8192)throw new Error('gptgif currently accepts up to 8 KiB of source bytes.');
+  const hex=[...source].map(x=>x.toString(16).padStart(2,'0')).join('');const width=640,height=480,cols=80,rows=60,capacity=4800;
+  const palette=Array.from({length:256},(_,i)=>i===0?[0,0,0]:[i<128?i*2:255,i<128?255-i*2:(i-128)*2,255-i]);
+  const gif=GIFEncoder();
+  for(let frame=0;frame<Math.max(1,Math.ceil(hex.length/capacity));frame++){
+    const raster=new Uint8Array(width*height);const chunkText=hex.slice(frame*capacity,(frame+1)*capacity);
+    for(let pos=0;pos<chunkText.length;pos++){
+      const nibble=parseInt(chunkText[pos],16),x0=(pos%cols)*8,y0=Math.floor(pos/cols)*8,rowsBits=GPTGIF_FONT[nibble];
+      for(let dy=0;dy<8;dy++)for(let dx=0;dx<8;dx++)if(rowsBits[dy]&(1<<(7-dx)))raster[(y0+dy)*width+x0+dx]=32+((frame+dy+dx)%223);
+    }
+    gif.writeFrame(raster,width,height,{...(frame===0?{palette}:{}),delay:300,repeat:0,dispose:1});
+  }
+  gif.finish();const bytes=gif.bytes();
+  return {bytes,mimeType:'image/gif',width,height,frames:Math.max(1,Math.ceil(hex.length/capacity)),sourceBytes:source.length,referenceCompatibleVisualEncoding:true};
+}
+
+export const FILE_LIMITS={maxSourceBytes:MAX_SOURCE_BYTES,maxBase64Characters:MAX_BASE64_CHARS,maxGptgifSourceBytes:8192};

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "loaf-gptgif-pngspeak-media-lab",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Plan and inspect LoaF, gptgif and PNGSpeak media workflows, transfer costs, transcripts and public web research.",
   "author": {
     "name": "Jeremy Carter"
@@ -10,14 +10,14 @@
     "com.openai": {
       "interface": {
         "displayName": "LoaF \u00b7 gptgif \u00b7 pngspeak Media Lab",
-        "shortDescription": "Plan creator media workflows",
-        "longDescription": "A toolbox for LoaF archive checks, gptgif frame estimates, PNGSpeak recovery risk, direct-transfer cost comparisons, local packaging recipes, WebVTT parsing, transcript clip hooks, creator copy, and robots-aware crawl planning. Binary media is not uploaded or stored.",
+        "shortDescription": "Encode and inspect creator media",
+        "longDescription": "A creator media toolkit with small in-memory LoaF, PNGSpeak and gptgif encoders, PNGSpeak decoding, file hashes, browser previews, transfer estimates, WebVTT parsing, transcript clip hooks and robots-aware crawl planning. File processing is stateless and size-capped; exact gptgif decoding is not guaranteed.",
         "developerName": "Jeremy Carter",
         "category": "Productivity",
         "capabilities": [
           "Interactive"
         ],
-        "defaultPrompt": "Help me inspect or plan a media workflow using LoaF, gptgif or pngspeak. I will run local encode/decode commands myself and validate outputs before sharing."
+        "defaultPrompt": "Help me inspect, encode, decode, or plan a LoaF, gptgif, or PNGSpeak workflow. Check size limits and compare hashes after round trips."
       }
     }
   }

@@ -1,6 +1,6 @@
 {
   "name": "loaf-gptgif-pngspeak-media-lab",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": false,
   "type": "module",
   "scripts": {
@@ -16,6 +16,7 @@
     "@x402/extensions": "2.30.0",
     "@x402/hono": "2.30.0",
     "agents": "0.35.0",
+    "gifenc": "1.0.3",
     "hono": "4.13.23",
     "zod": "4.6.6"
   },
