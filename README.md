@@ -15,6 +15,7 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 - `inspect_pngspeak_risk`: estimate raw RGBA capacity and report round-trip risk.
 - `choose_container`, `compare_format_costs`: select or compare formats.
 - `plan_media_transfer`: compare ordinary binary transfer with estimated LoaF, PNGSpeak and gptgif size/dimension costs. It uses only input byte counts and a caller-supplied compression estimate; it never uploads or stores files.
+- `compare_media_handoffs`: compare metadata manifests for missing, extra, modified and duplicate-content files. Only file paths, sizes and hashes are sent to the hosted Worker.
 - `make_local_recipe`, `plan_media_bundle`: produce local encode, decode, verify, and packaging commands/manifests.
 - `rank_transcript_moments`, `parse_vtt`, `build_creator_pack`: transform supplied text and captions into clip hooks and draft copy.
 - `plan_public_site_crawl`: create a robots-aware public crawl plan. It does not execute or evade bot protections.
@@ -38,6 +39,18 @@ Configure the hosted service after deployment:
 Free preview tools are available without payment. Full `/v1/media-audit` transfer report requires 0.05 USDC on Base using x402. Optional Stripe Checkout is US$0.05 only after the operator configures `STRIPE_SECRET_KEY`; this setting is not live by default. Manual payment destinations are displayed on `/payments` but are not automatically matched to tool use.
 
 ## Development
+
+### Verify a large media handoff locally
+
+The CLI streams each file into SHA-256 and never uploads file contents. Keep the manifest beside the project or send it separately with the delivery:
+
+```sh
+npm ci
+npm run handoff -- create --root /path/to/project --manifest /path/to/project-handoff.json --exclude .git
+npm run handoff -- verify --root /path/to/returned-project --manifest /path/to/project-handoff.json --exclude .git
+```
+
+The create command skips symbolic links and reports them. Verify exits with code `2` when it finds missing, extra or changed files. Add `--exclude PATH` for each cache or folder that should not be included. Use the local CLI for private filenames and hashes; the hosted MCP comparison transmits manifest metadata.
 
 ```sh
 npm ci

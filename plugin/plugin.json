@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "loaf-gptgif-pngspeak-media-lab",
-  "version": "0.3.0",
-  "description": "Plan and inspect LoaF, gptgif and PNGSpeak media workflows, transfer costs, transcripts and public web research.",
+  "version": "0.4.0",
+  "description": "Encode creator media and verify large project handoffs with LoaF, gptgif, PNGSpeak, SHA-256 and captions.",
   "author": {
     "name": "Jeremy Carter"
   },
@@ -11,7 +11,7 @@
       "interface": {
         "displayName": "LoaF \u00b7 gptgif \u00b7 pngspeak Media Lab",
         "shortDescription": "Encode and inspect creator media",
-        "longDescription": "A creator media toolkit with small in-memory LoaF, PNGSpeak and gptgif encoders, PNGSpeak decoding, file hashes, browser previews, transfer estimates, WebVTT parsing, transcript clip hooks and robots-aware crawl planning. File processing is stateless and size-capped; exact gptgif decoding is not guaranteed.",
+        "longDescription": "A creator media toolkit with LoaF, PNGSpeak and gptgif encoders, PNGSpeak decoding, browser previews, streaming large-file handoff manifests, SHA-256 delivery comparison, transfer estimates, captions and robots-aware research. Large media stays local in the handoff CLI; exact gptgif decoding is not guaranteed.",
         "developerName": "Jeremy Carter",
         "category": "Productivity",
         "capabilities": [

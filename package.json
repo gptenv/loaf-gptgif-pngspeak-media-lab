@@ -1,11 +1,12 @@
 {
   "name": "loaf-gptgif-pngspeak-media-lab",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": false,
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "build": "wrangler deploy --dry-run --outdir dist",
+    "handoff": "node handoff-cli.mjs",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
