@@ -89,6 +89,57 @@ export async function encodeLoafBase64(input,{filename='media.bin'}={}){
   return {text:`SHA256(-)=${hash} ${hex}`,mimeType:'text/plain',sourceBytes:source.length,encodedBytes:hex.length/2,filename:name,format:'LoaF'};
 }
 
+function readTarOctal(header,offset,length,label){
+  const field=new TextDecoder().decode(header.subarray(offset,offset+length)).replace(/\0.*$/s,'').trim();
+  if(!/^[0-7]+$/.test(field))throw new Error(`LoaF tar ${label} field is invalid.`);
+  const value=Number.parseInt(field,8);
+  if(!Number.isSafeInteger(value))throw new Error(`LoaF tar ${label} is outside the supported range.`);
+  return value;
+}
+
+async function gunzipBounded(bytes,maxOutputBytes){
+  let reader;
+  try{reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();}
+  catch{throw new Error('LoaF payload is not a valid gzip stream.');}
+  const chunks=[];let size=0;
+  try{
+    while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>maxOutputBytes){await reader.cancel();throw new Error('LoaF archive expands beyond the supported single-file size limit.');}chunks.push(value);}
+  }catch(error){if(error instanceof Error&&error.message.includes('supported single-file'))throw error;throw new Error('LoaF payload is not a valid gzip stream.');}
+  return concat(...chunks);
+}
+
+export async function decodeLoafText(value){
+  if(typeof value!=='string'||value.length>600_000)throw new Error('LoaF content must be a single-line archive within the 600,000-character limit.');
+  const match=value.trim().match(/^SHA256\(-\)=([0-9a-f]{64}) ([0-9a-f]+)$/);
+  if(!match||match[2].length%2)throw new Error('Expected one line: SHA256(-)=<64 lowercase hex> <even-length hex data>.');
+  const payloadHex=match[2];
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(payloadHex)));
+  const actual=[...digest].map(x=>x.toString(16).padStart(2,'0')).join('');
+  if(actual!==match[1])throw new Error('LoaF SHA-256 checksum mismatch.');
+  const compressed=new Uint8Array(payloadHex.length/2);
+  for(let i=0;i<compressed.length;i++)compressed[i]=Number.parseInt(payloadHex.slice(i*2,i*2+2),16);
+  const tar=await gunzipBounded(compressed,MAX_SOURCE_BYTES+2048);
+  if(tar.length<1536||tar.length%512!==0)throw new Error('LoaF gzip data does not contain the expected single-file USTAR archive.');
+  const header=tar.subarray(0,512);
+  if(new TextDecoder().decode(header.subarray(257,263))!=='ustar\0')throw new Error('LoaF archive does not contain a USTAR header.');
+  const checksum=readTarOctal(header,148,8,'checksum');
+  let headerSum=0;for(let i=0;i<header.length;i++)headerSum+=i>=148&&i<156?32:header[i];
+  if(checksum!==headerSum)throw new Error('LoaF tar header checksum mismatch.');
+  const nameEnd=header.subarray(0,100).indexOf(0);
+  const filename=new TextDecoder('utf-8',{fatal:true}).decode(header.subarray(0,nameEnd<0?100:nameEnd));
+  if(!filename||filename==='.'||filename==='..'||filename.includes('/')||filename.includes('\\'))throw new Error('LoaF archive filename is not a safe basename.');
+  const type=header[156];if(type!==0&&type!==48)throw new Error('LoaF archive contains an unsupported tar entry type.');
+  const size=readTarOctal(header,124,12,'size');
+  if(size>MAX_SOURCE_BYTES)throw new Error(`LoaF file exceeds the ${MAX_SOURCE_BYTES}-byte source limit.`);
+  const dataStart=512,dataEnd=dataStart+size,archiveEnd=dataStart+Math.ceil(size/512)*512;
+  if(archiveEnd+1024>tar.length)throw new Error('LoaF archive is truncated or missing its end markers.');
+  if(tar.subarray(archiveEnd,archiveEnd+1024).some(byte=>byte!==0)||tar.subarray(archiveEnd+1024).some(byte=>byte!==0))throw new Error('LoaF archive contains unexpected trailing data or additional entries.');
+  const bytes=tar.slice(dataStart,dataEnd);
+  const fileDigest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  const sha256=[...fileDigest].map(x=>x.toString(16).padStart(2,'0')).join('');
+  return {filename,bytes,sourceBytes:bytes.length,sha256,format:'LoaF',mimeType:'application/octet-stream',checksumValid:true,archiveEntries:1};
+}
+
 export async function inspectBase64File(input,{filename='media.bin',format='auto'}={}){
   const bytes=toBytes(input);const detected=bytes.length>=8&&PNG_SIGNATURE.every((x,i)=>bytes[i]===x)?'png':bytes[0]===0x47&&bytes[1]===0x49&&bytes[2]===0x46?'gif':'binary';
   const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));const sha256=[...hash].map(x=>x.toString(16).padStart(2,'0')).join('');
