@@ -2,7 +2,7 @@
 
 An MCP toolkit for packaging, inspecting and planning media workflows around three gptenv formats: [LoaF](https://github.com/gptenv/loaf), [gptgif](https://github.com/gptenv/gptgif), and [pngspeak](https://github.com/gptenv/pngspeak). It adds transcript/VTT helpers, creator-copy drafts, format comparisons, local command recipes, and public-site crawl planning.
 
-The service provides free, bounded, stateless file tools for inputs up to 256 KiB. Requests are processed in memory and not intentionally retained. It does not perform video transcoding or execute browser scraping. Outputs should be verified by comparing SHA-256 hashes.
+The service provides free, bounded, stateless file tools for inputs up to 256 KiB. Requests are processed in memory and not intentionally retained. It can capture one robots-allowed public HTML page, extract its metadata and linked media URLs, and package the page plus a capture manifest into a LoaF archive. Capture follows same-origin redirects only, caps HTML at 180,000 bytes, and does not fetch linked assets or execute browser JavaScript. It does not perform video transcoding. Outputs should be verified by comparing SHA-256 hashes.
 
 ## Toolset
 
@@ -20,7 +20,8 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 - `compare_media_handoffs`: compare metadata manifests for missing, extra, modified and duplicate-content files, and identify exact-hash files that uniquely moved or were renamed. Ambiguous duplicate matches are surfaced for manual review. Only file paths, sizes and hashes are sent to the hosted Worker.
 - `make_local_recipe`, `plan_media_bundle`: produce local encode, decode, verify, and packaging commands/manifests.
 - `rank_transcript_moments`, `parse_vtt`, `build_creator_pack`: transform supplied text and captions into clip hooks and draft copy.
-- `plan_public_site_crawl`: create a robots-aware public crawl plan. It does not execute or evade bot protections.
+- `plan_public_site_crawl`: create a robots-aware public crawl plan. It does not evade bot protections.
+- `capture_public_page_to_loaf`: check robots.txt, fetch one bounded public HTML page, extract metadata and linked asset URLs, and bundle the page and manifest into LoaF. It does not download linked assets or render JavaScript.
 
 ## Format limits
 
