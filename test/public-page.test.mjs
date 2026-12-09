@@ -1,6 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {capturePublicPage,captureSelectedMediaAssets,captureCrawledSiteMedia,crawlPublicSite,fetchSameOrigin,readLimited,robotsAllows,validatePublicPageUrl} from '../public-page.mjs';
+import {capturePublicPage,captureSelectedMediaAssets,captureCrawledSiteMedia,crawlPublicSite,fetchSameOrigin,readLimited,robotsAllows,validatePublicPageUrl,auditMediaMarkup} from '../public-page.mjs';
+
+test('media caption coverage reports only declared markup indicators',()=>{
+  const report=auditMediaMarkup('<video controls poster="cover.jpg" aria-label="Demo"><source src="movie.mp4" type="video/mp4"><track kind="captions" src="en.vtt" srclang="en" label="English"></video><audio><source src="/a.mp3"></audio><video src="javascript:alert(1)"></video>','https://example.com/watch');
+  assert.equal(report.playerCount,3);assert.equal(report.videoCount,2);assert.equal(report.players[0].sources[0].url,'https://example.com/movie.mp4');assert.equal(report.players[0].captionTrackCount,1);assert.deepEqual(report.players[0].flags,[]);assert.ok(report.players[1].flags.includes('no-controls'));assert.equal(report.players[2].sourceCount,0);assert.match(report.scope,/not a WCAG/);
+});
 
 test('public page URLs reject local, credentialed, and nonstandard-port targets',()=>{
   for(const value of ['file:///etc/passwd','http://localhost/','http://127.0.0.1/','https://user:pass@example.com/','https://example.com:8443/'])assert.throws(()=>validatePublicPageUrl(value));

@@ -1,5 +1,21 @@
 const MAX_URL=2048;
 export const PUBLIC_PAGE_LIMITS={maxHtmlBytes:180000,maxRobotsBytes:131072,maxRedirects:3,maxAssets:100,maxSelectedMediaAssets:8,maxMediaAssetBytes:128000,maxMediaTotalBytes:180000,userAgent:'LoaFMediaLabBot/1.0 (+https://github.com/gptenv/loaf-gptgif-pngspeak-media-lab)'};
+function parseTagAttributes(source){const attrs={};for(const match of source.matchAll(/([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g))attrs[match[1].toLowerCase()]=match[2]??match[3]??match[4]??'';return attrs;}
+function publicMarkupUrl(value,base){if(typeof value!=='string'||!value.trim())return null;try{const u=new URL(value,base);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&u.href.length<=MAX_URL?u.href:null;}catch{return null;}}
+export function auditMediaMarkup(html,baseUrl){
+  const players=[];const sourceRe=/<source\b([^>]*)>/gi;const trackRe=/<track\b([^>]*)>/gi;
+  for(const match of String(html).matchAll(/<(video|audio)\b([^>]*)>([\s\S]*?)<\/\1\s*>|<(video|audio)\b([^>]*)\s*\/?>/gi)){
+    const kind=(match[1]||match[4]).toLowerCase(),attrs=parseTagAttributes(match[2]||match[5]||''),inner=match[3]||'';const sources=[];const tracks=[];
+    const direct=publicMarkupUrl(attrs.src,baseUrl);if(direct)sources.push({url:direct,type:attrs.type||''});
+    for(const s of inner.matchAll(sourceRe)){const a=parseTagAttributes(s[1]),url=publicMarkupUrl(a.src,baseUrl);if(url)sources.push({url,type:a.type||''});}
+    for(const t of inner.matchAll(trackRe)){const a=parseTagAttributes(t[1]),url=publicMarkupUrl(a.src,baseUrl),trackKind=(a.kind||'subtitles').toLowerCase();if(url)tracks.push({url,kind:trackKind,language:a.srclang||'',label:a.label||''});}
+    const captions=tracks.filter(t=>['captions','subtitles'].includes(t.kind));const hasName=!!(attrs['aria-label']||attrs['aria-labelledby']||attrs.title),hasControls=Object.hasOwn(attrs,'controls'),hasPoster=kind==='video'&&Object.hasOwn(attrs,'poster');
+    const flags=[];if(kind==='video'&&!captions.length)flags.push('no-declared-captions-or-subtitles');if(!sources.length)flags.push('no-declared-source');if(!hasControls)flags.push('no-controls');if(kind==='video'&&!hasPoster)flags.push('no-poster');if(!hasName)flags.push('no-accessible-name-attribute');
+    players.push({kind,sourceCount:sources.length,sources:sources.slice(0,10),tracks:tracks.slice(0,10),captionTrackCount:captions.length,hasControls,hasPoster,hasAccessibleNameAttribute:hasName,flags});
+    if(players.length>=50)break;
+  }
+  return {playerCount:players.length,videoCount:players.filter(p=>p.kind==='video').length,audioCount:players.filter(p=>p.kind==='audio').length,players,scope:'Static HTML markup indicators only; no media was fetched or played, and this is not a WCAG conformance assessment.'};
+}
 export function validatePublicPageUrl(value){
   if(typeof value!=='string'||value.length>MAX_URL)throw new Error('url must be a public HTTP(S) URL under 2048 characters.');
   let url;try{url=new URL(value);}catch{throw new Error('url must be a valid public HTTP(S) URL.');}
@@ -69,7 +85,8 @@ export async function capturePublicPage(value,{fetcher=fetch,HTMLRewriterImpl=gl
     .on('img[src],source[src],video[src],audio[src],track[src]',new class{ element(e){if(metadata.images.length+metadata.media.length>=PUBLIC_PAGE_LIMITS.maxAssets)return;try{const u=new URL(e.getAttribute('src'),url);if(!['http:','https:'].includes(u.protocol)||u.href.length>MAX_URL)return;const type=e.tagName.toLowerCase();const item={url:u.href,alt:(e.getAttribute('alt')||'').slice(0,300),type,...(type==='track'?{kind:(e.getAttribute('kind')||'subtitles').slice(0,40),language:(e.getAttribute('srclang')||'').slice(0,40),label:(e.getAttribute('label')||'').slice(0,120)}:{})};if(item.type==='img')metadata.images.push(item);else metadata.media.push(item);}catch{}} });
   await rewriter.transform(new Response(html,{headers:{'content-type':'text/html;charset=utf-8'}})).text();
   for(const key of ['links','images','media'])metadata[key]=[...new Map(metadata[key].map(item=>[item.url,item])).values()];
-  return {url:url.href,robots:{checked:true,allowed:true},bytes:bytes.length,...metadata,archiveFiles:[{path:'capture.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify({capturedAt:new Date().toISOString(),...metadata}))))},{path:'page.html',dataBase64:btoa(unescape(encodeURIComponent(html)))}]};
+  const mediaCaptionAudit=auditMediaMarkup(html,url.href);
+  return {url:url.href,robots:{checked:true,allowed:true},bytes:bytes.length,...metadata,mediaCaptionAudit,archiveFiles:[{path:'capture.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify({capturedAt:new Date().toISOString(),...metadata,mediaCaptionAudit}))))},{path:'page.html',dataBase64:btoa(unescape(encodeURIComponent(html)))}]};
 }
 
 export async function crawlPublicSite(value,{maxPages=4,depth=1,fetcher=fetch,HTMLRewriterImpl=globalThis.HTMLRewriter,pageCapture=capturePublicPage}={}){
@@ -87,7 +104,7 @@ export async function crawlPublicSite(value,{maxPages=4,depth=1,fetcher=fetch,HT
     const html=captured.archiveFiles?.find(file=>file.path==='page.html');
     if(!html)throw new Error('A captured page did not include its HTML payload.');
     htmlFiles.push(html.dataBase64);
-    pages.push({url:captured.url,depth:item.depth,bytes:captured.bytes,title:String(captured.title||'').slice(0,500),description:String(captured.description||'').slice(0,500),headings:(captured.headings||[]).slice(0,10).map(value=>String(value).slice(0,200)),links:(captured.links||[]).slice(0,10),images:(captured.images||[]).slice(0,5),media:(captured.media||[]).slice(0,5)});
+    pages.push({url:captured.url,depth:item.depth,bytes:captured.bytes,title:String(captured.title||'').slice(0,500),description:String(captured.description||'').slice(0,500),headings:(captured.headings||[]).slice(0,10).map(value=>String(value).slice(0,200)),links:(captured.links||[]).slice(0,10),images:(captured.images||[]).slice(0,5),media:(captured.media||[]).slice(0,5),mediaCaptionAudit:captured.mediaCaptionAudit||{playerCount:0,videoCount:0,audioCount:0,players:[],scope:'Static HTML markup indicators only.'}});
     if(item.depth>=depth)continue;
     for(const link of captured.links||[]){
       if(queue.length+pages.length>=maxPages*4)break;
@@ -96,7 +113,7 @@ export async function crawlPublicSite(value,{maxPages=4,depth=1,fetcher=fetch,HT
   }
   if(!pages.length)throw new Error(`No pages could be captured: ${errors[0]?.error||'no eligible pages were found.'}`);
   const archiveFiles=htmlFiles.map((dataBase64,index)=>({path:`pages/${String(index+1).padStart(3,'0')}.html`,dataBase64}));
-  const manifest={capturedAt:new Date().toISOString(),startUrl:start.href,origin,maxPages,depth,pages:pages.map(({url,depth:pageDepth,bytes,title,description,headings,images,media})=>({url,depth:pageDepth,bytes,title,description,headings,images,media})),errors};
+  const manifest={capturedAt:new Date().toISOString(),startUrl:start.href,origin,maxPages,depth,pages:pages.map(({url,depth:pageDepth,bytes,title,description,headings,images,media,mediaCaptionAudit})=>({url,depth:pageDepth,bytes,title,description,headings,images,media,mediaCaptionAudit})),errors};
   archiveFiles.push({path:'crawl.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify(manifest))))});
   return {...manifest,pages,archiveFiles};
 }
