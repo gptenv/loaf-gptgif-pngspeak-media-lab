@@ -13,15 +13,17 @@ test('free caption search finds literal case-insensitive phrases with neighborin
  assert.equal(result.matchCount,1);assert.equal(result.matches[0].startTimecode,'00:00:02.100');assert.equal(result.matches[0].previous,'We begin the interview.');assert.equal(result.matches[0].next,'We end the interview.');
 });
 test('paid library kit searches multiple files and packages timestamped LoaF evidence',async()=>{
- const result=buildCaptionSearchKit({files:[{filename:'one.vtt',content:first},{filename:'two.srt',content:second}],queries:['silver comet','interview']});
- assert.equal(result.matchCount,4);assert.equal(result.fileCount,2);assert.ok(result.archiveFiles.some(f=>f.path==='caption-search/matches.csv'));const bundle=await encodeLoafBundle(result.archiveFiles);assert.equal((await decodeLoafText(bundle.text)).checksumValid,true);
+ const sourceAssets=[{captionFilename:'one.vtt',sourceFilename:'interview.mov',sourceSha256:'a'.repeat(64),sourceBytes:1234,durationMs:4000,frameRate:'23.976'}];
+ const result=buildCaptionSearchKit({files:[{filename:'one.vtt',content:first},{filename:'two.srt',content:second}],queries:['silver comet','interview'],sourceAssets});
+ assert.equal(result.matchCount,4);assert.equal(result.fileCount,2);assert.equal(result.transcriptAssets[0].captionSha256.length,64);assert.equal(result.transcriptAssets[0].sourceAsset.frameRate,'23.976');assert.ok(result.archiveFiles.some(f=>f.path==='caption-search/matches.csv'));assert.ok(result.archiveFiles.some(f=>f.path==='caption-search/source-manifest.json'));const manifest=JSON.parse(Buffer.from(result.archiveFiles.find(f=>f.path==='caption-search/source-manifest.json').dataBase64,'base64').toString('utf8'));assert.equal(manifest.assets[0].sourceAsset.filename,'interview.mov');assert.match(manifest.scope,/not independently verified/);const bundle=await encodeLoafBundle(result.archiveFiles);assert.equal((await decodeLoafText(bundle.text)).checksumValid,true);
 });
 test('caption search rejects unsafe paths and oversized free previews',()=>{
  assert.throws(()=>buildCaptionSearchKit({files:[{filename:'../unsafe.vtt',content:first}],queries:['comet']}),/safe basename/);
+ assert.throws(()=>buildCaptionSearchKit({files:[{filename:'one.vtt',content:first}],queries:['comet'],sourceAssets:[{captionFilename:'one.vtt',sourceFilename:'clip.mov',sourceSha256:'bad'}]}),/64-character SHA-256/);
  assert.throws(()=>previewCaptionSearch({filename:'one.vtt',content:first,query:'x'.repeat(121)}),/characters/);
 });
 test('Worker exposes the free preview and paid x402 caption search kit',async()=>{
  let response=await app.request('/v1/caption-search-preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({filename:'one.vtt',content:first,query:'silver comet'})},env);assert.equal(response.status,200);assert.equal((await response.json()).matchCount,1);
  response=await app.request('/v1/caption-search-kit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({files:[{filename:'one.vtt',content:first}],queries:['comet']})},env);assert.equal(response.status,402);assert.ok(response.headers.has('payment-required'));
- const spec=await(await app.request('/openapi.json',{},env)).json();assert.equal(spec.info.version,'0.23.0');assert.ok(spec.paths['/v1/caption-search-kit']);
+ const spec=await(await app.request('/openapi.json',{},env)).json();assert.equal(spec.info.version,'0.24.0');assert.ok(spec.paths['/v1/caption-search-kit']);
 });

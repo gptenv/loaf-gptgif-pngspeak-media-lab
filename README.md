@@ -11,7 +11,7 @@ Use `preview_timecoded_paper_edit` for a free single-file SRT/WebVTT preview (up
 
 ## Caption library search
 
-Use `search_caption_library_preview` for a free, one-file SRT/WebVTT literal phrase search (up to 64 KiB). Results include the source filename, exact cue timecodes and neighboring cue context. The paid `POST /v1/caption-search-kit` endpoint costs US$0.10 USDC on Base and searches up to 12 caption files, 5,000 cues and 50 phrases. It packages timecoded matches as CSV, Markdown and JSON plus the original captions in a checksummed LoaF archive. Matching is a case-insensitive substring search; this does not transcribe or fetch media.
+Use `search_caption_library_preview` for a free, one-file SRT/WebVTT literal phrase search (up to 64 KiB). Results include the source filename, exact cue timecodes and neighboring cue context. The paid `POST /v1/caption-search-kit` endpoint costs US$0.10 USDC on Base and searches up to 12 caption files, 5,000 cues and 50 phrases. It packages timecoded matches as CSV, Markdown and JSON plus the original captions in a checksummed LoaF archive. Optional `sourceAssets` entries record source filename, caller-provided media SHA-256, size, duration and frame rate in a sidecar manifest; the service does not upload or verify the media itself. Matching is a case-insensitive substring search; this does not transcribe or fetch media.
 
 ## Caption batch QA
 
