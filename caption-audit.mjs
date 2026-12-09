@@ -10,7 +10,7 @@ function timeMs(value){
   return ((hours*60+minutes)*60+seconds)*1000+millis;
 }
 
-function parseCues(content,format){
+export function parseCaptionCues(content,format){
   const lines=content.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n');
   if(format==='vtt'&&!/^WEBVTT(?:\s|$)/.test(lines[0]||''))throw new Error('WebVTT files must start with a WEBVTT header.');
   const cues=[];
@@ -51,7 +51,7 @@ export function auditCaptionBatch({files,terms=[],replacements=[]}={}){
     const bytes=new TextEncoder().encode(file.content).length;totalBytes+=bytes;
     if(bytes>CAPTION_BATCH_LIMITS.maxFileBytes)throw new Error(`${filename}: file exceeds ${CAPTION_BATCH_LIMITS.maxFileBytes} bytes.`);
     if(totalBytes>CAPTION_BATCH_LIMITS.maxTotalBytes)throw new Error(`Batch exceeds ${CAPTION_BATCH_LIMITS.maxTotalBytes} bytes.`);
-    const cues=parseCues(file.content,format);if(!cues.length)throw new Error(`${filename}: no valid subtitle cues found.`);
+    const cues=parseCaptionCues(file.content,format);if(!cues.length)throw new Error(`${filename}: no valid subtitle cues found.`);
     const errors=[],warnings=[],localTermCounts=terms.map(()=>0);let previousEnd=-1,overlaps=0,emptyCues=0,fastCues=0,maxEnd=0;
     for(const cue of cues){
       if(cue.startMs===null||cue.endMs===null){errors.push({cue:cue.line,code:'invalid-timecode',message:'Cue has an invalid timestamp.'});continue;}
