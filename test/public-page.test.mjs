@@ -101,3 +101,17 @@ test('site media capture bundles selected media from crawled pages with per-asse
   const result=await captureCrawledSiteMedia('https://example.com/',{mediaUrls:['https://example.com/assets/cover.png'],maxPages:2,depth:1,pageCapture,fetcher:async url=>url.pathname==='/robots.txt'?new Response('User-agent: *\\nAllow: /'):new Response(Uint8Array.from([1,2,3]),{headers:{'content-type':'image/png'}})});
   assert.equal(result.assetCount,1);assert.equal(result.totalBytes,3);assert.equal(result.pages.length,2);assert.ok(result.assets[0].sha256);assert.ok(result.archiveFiles.some(file=>file.path==='site-media-capture.json'));assert.ok(result.archiveFiles.some(file=>file.path==='assets/001-cover.png'));
 });
+
+test('public capture discovers and archives an explicit WebVTT subtitle track',async()=>{
+  const vtt='WEBVTT\\n\\n00:00:01.000 --> 00:00:02.000\\nA caption';
+  class TrackRewriter{
+    constructor(){this.handlers=[]}
+    on(selector,handler){this.handlers.push([selector,handler]);return this}
+    transform(){const callback=this.handlers.find(([selector])=>selector==='img[src],source[src],video[src],audio[src],track[src]')?.[1];callback?.element({tagName:'track',getAttribute(name){return ({src:'/captions/en.vtt',kind:'captions',srclang:'en',label:'English'})[name]||null;}});return {text:async()=>'<video><track src="/captions/en.vtt" kind="captions" srclang="en" label="English"></video>'}}
+  }
+  const fetcher=async url=>url.pathname==='/robots.txt'?new Response('User-agent: *\\nAllow: /'):url.pathname==='/captions/en.vtt'?new Response(vtt,{headers:{'content-type':'text/vtt; charset=utf-8'}}):new Response('<video><track src="/captions/en.vtt" kind="captions" srclang="en" label="English"></video>',{headers:{'content-type':'text/html'}});
+  const captured=await captureSelectedMediaAssets('https://example.com/watch',['https://example.com/captions/en.vtt'],{fetcher,HTMLRewriterImpl:TrackRewriter});
+  assert.equal(captured.assetCount,1);assert.equal(captured.assets[0].contentType,'text/vtt');assert.equal(captured.assets[0].path,'assets/001-en.vtt');
+  assert.deepEqual(captured.archiveFiles.map(file=>file.path),['media-capture.json','assets/001-en.vtt']);
+  assert.equal(new TextDecoder().decode(Uint8Array.from(atob(captured.archiveFiles[1].dataBase64),character=>character.charCodeAt(0))),vtt);
+});
