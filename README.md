@@ -7,7 +7,7 @@ The service provides free, bounded, stateless LoaF tools for inputs up to 256 Ki
 
 ## Timecoded paper edit kits
 
-Use `preview_timecoded_paper_edit` for a free single-file SRT/WebVTT preview (up to 64 KiB). It produces readable dialogue with source timecodes and WebVTT voice labels when supplied. The paid `POST /v1/paper-edit-kit` endpoint costs US$0.10 USDC on Base and accepts up to 12 caption files (64 KiB each, 128 KiB total), up to 5,000 cues, and 100 manually selected source ranges. Its LoaF bundle contains a searchable local HTML transcript reviewer, timecoded Markdown, transcript and selection CSVs, a JSON manifest, and the original caption files. Source selections remain proposals for an editor; the service does not transcribe, inspect, or cut video. Check the generated LoaF size and verify selected ranges against the source media.
+Use `preview_timecoded_paper_edit` for a free single-file SRT/WebVTT preview (up to 64 KiB). It produces readable dialogue with source timecodes and WebVTT voice labels when supplied. The paid `POST /v1/paper-edit-kit` endpoint costs US$0.10 USDC on Base and accepts up to 12 caption files (64 KiB each, 128 KiB total), up to 5,000 cues, and 100 manually selected source ranges. Its LoaF bundle contains a searchable local HTML transcript reviewer, timecoded cue and paragraph Markdown/CSV exports, transcript and selection CSVs, a JSON manifest, and the original caption files. Source selections remain proposals for an editor; the service does not transcribe, inspect, or cut video. Check the generated LoaF size and verify selected ranges against the source media.
 
 ## Caption batch QA
 
