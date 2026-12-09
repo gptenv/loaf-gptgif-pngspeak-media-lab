@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "loaf-gptgif-pngspeak-media-lab",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "Verify LoaF archives and carry them through PNGSpeak or exact gptgif, capture public websites, and inspect media handoffs.",
   "author": {
     "name": "Jeremy Carter"

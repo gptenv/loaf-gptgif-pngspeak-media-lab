@@ -9,6 +9,7 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 - `inspect_loaf`: verify a LoaF one-line header and checksum.
 - `encode_loaf_bundle`: package up to 100 files (256 KiB total) with validated relative paths into one LoaF archive.
 - `decode_loaf`: verify a LoaF checksum and USTAR entries, then return a file manifest and gzip-tar payload; it never extracts paths.
+- `select_loaf_files`: verify a LoaF and create a new checksummed subset from exact paths and/or directory prefixes, preserving safe paths and per-file hashes. Use the smaller archive for caption indexing or PNGSpeak/gptgif visual carriers.
 - `encode_loaf_visual`, `decode_loaf_visual`: carry an intact, verified LoaF text archive inside PNGSpeak or exact gptgif output, then recover and revalidate it.
 - `encode_loaf_visual_shards`, `decode_loaf_visual_shards`: split a verified LoaF archive across up to 8 indexed PNGSpeak or gptgif files and reassemble them in any order. Each shard and the complete LoaF are checksum-verified. Each PNGSpeak shard carries about 250 KiB; each gptgif shard about 7.6 KiB.
 - `inspect_media_file`: report size, format guess and SHA-256 for a base64 file.
@@ -27,6 +28,7 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 - `capture_public_page_to_loaf`: check robots.txt, fetch one bounded public HTML page, extract metadata and linked asset URLs, and bundle the page and manifest into LoaF. It does not download linked assets or render JavaScript.
 - `crawl_public_site_to_loaf`: sequentially crawl up to 8 linked pages at depth 0–2 on the starting origin, checking robots.txt for every page and bundling HTML plus a crawl manifest into LoaF. Aggregate HTML is capped at 180,000 bytes; off-origin links, private pages, and cross-origin redirects are not followed.
 - `index_loaf_captions`, `POST /v1/files/loaf/captions`: verify a LoaF archive, parse included WebVTT tracks into timed cues and transcript text, and retain each track hash.
+- `select_loaf_files`, `POST /v1/files/loaf/select`: verify an archive and package only requested exact relative paths and/or contents below selected directory prefixes into a new LoaF. Missing selectors and unsafe paths fail; no filesystem extraction occurs.
 - `crawl_and_capture_selected_media_to_loaf` and `POST /v1/web/site-media-capture`: crawl a bounded same-origin site, select up to eight discovered image/audio/video/WebVTT assets across its pages, and bundle the captured HTML, selected bytes, and hashes into one LoaF. Asset caps and per-host robots checks still apply.
 - `inspect_public_media`, `capture_selected_media_to_loaf`: list public image/audio/video/WebVTT caption track URLs from a robots-allowed page, then archive 1–8 explicitly selected URLs into a LoaF with exact file hashes. The page is fetched again before capture; each media host and path is checked against robots.txt, each file is capped at 128,000 bytes, and total media at 180,000 bytes. Only URLs found in the page are eligible; cross-origin redirects are rejected.
 
