@@ -78,7 +78,9 @@ Configure the hosted service after deployment:
 {"mcpServers":{"media-lab":{"type":"streamable-http","url":"https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/mcp"}}}
 ```
 
-Free preview tools are available without payment. Full `/v1/media-audit` transfer report requires 0.05 USDC on Base using x402. Optional Stripe Checkout is US$0.05 only after the operator configures `STRIPE_SECRET_KEY`; this setting is not live by default. Manual payment destinations are displayed on `/payments` but are not automatically matched to tool use.
+Free preview tools are available without payment. Full `/v1/media-audit` transfer report requires 0.05 USDC on Base using x402. Stripe Checkout is available for the same US$0.05 report when `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the `PAYMENT_RECEIPTS` KV binding are configured. `POST /v1/stripe-checkout` accepts the transfer-report options (`inputBytes`, `gzipRatio`, dimensions, format and container hints), creates a report-specific Checkout Session and returns a private `orderId` and report URL. The report is withheld until a signed Stripe webhook confirms the exact USD amount, product, and paid status. `checkout.session.completed`, `checkout.session.async_payment_succeeded`, and `checkout.session.async_payment_failed` are handled; a delayed webhook leaves the report URL at HTTP 202 until confirmation. Pending orders and report receipts expire after three days. No uploaded media is needed or retained for this report. Stripe remains unavailable until the operator adds its secrets and webhook endpoint.
+
+Configure the Stripe webhook URL as `https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/v1/stripe-webhook` and subscribe to the three Checkout events above. Store `STRIPE_SECRET_KEY` and the endpoint-specific `STRIPE_WEBHOOK_SECRET` as Worker secrets. Keep the KV receipt namespace binding configured by `wrangler.jsonc`; never put Stripe secrets in source control. `/v1/stripe-report?order_id=...` releases only a paid report recorded by the verified webhook. The browser success redirect does not itself grant access.
 
 ## Development
 
