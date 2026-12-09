@@ -97,3 +97,7 @@ The paid `POST /v1/media-review-pack` endpoint returns the supplied original fra
 `preview_media_caption_coverage` and `POST /v1/web/media-caption-preview` provide a free one-page review. The paid `POST /v1/web/media-caption-audit` crawls up to 8 same-origin pages (US$0.10 USDC on Base) and returns a LoaF bundle containing captured HTML and a JSON report. It inventories markup declarations for audio/video sources, caption and subtitle tracks, controls, video posters, and accessible-name attributes. It never downloads or plays embedded media. Findings are static markup indicators, not a WCAG conformance assessment or a judgment of caption accuracy. Each page is checked against robots.txt and HTML captures remain bounded by the existing crawl limits.
 
 A [video animator requested a separate post-render visual QA pass](https://github.com/JohnHeibel/ClaudeAnimationBase/issues/9), and a [video editor requested timestamped contact sheets](https://github.com/storytold/filmcraft/issues/4136). These are workflow signals, not proof of market size or sales. This pack organizes deterministic checks and review materials; it does not detect visual defects.
+
+## Support this project
+
+If these tools save you time or help your media workflow, you can support ongoing maintenance through [GitHub Sponsors for gptenv](https://github.com/sponsors/gptenv) or [Jeremy Carter](https://github.com/sponsors/defcron). For usage-based paid endpoints, see the pricing and payment details in the sections above.
