@@ -85,3 +85,11 @@ npm run dev
 ## MIT License
 
 MIT. See [LICENSE](LICENSE).
+
+## Visual sequence review packs
+
+The free `preview_media_review_pack` MCP tool and `POST /v1/media-review-pack-preview` route accept up to 3 PNG, JPEG, WebP, or GIF frames totaling 64 KiB. Supply a timestamp for each frame and optionally one SRT or WebVTT file. The checks report image format and dimensions, identical-byte duplicates, numeric filename gaps, and active caption cues at each supplied time. They do not assess visual quality or verify timestamps against a source video.
+
+The paid `POST /v1/media-review-pack` endpoint returns the supplied original frames and captions, a JSON report, and an HTML review gallery in a checksummed LoaF archive for US$0.10 USDC on Base. It accepts up to 24 frames (96 KiB each, 160 KiB total) and one caption file up to 32 KiB. Extract the archive locally and open `review/index.html` to review images with timestamps and matching captions. Generated files count toward LoaF's 256 KiB limit, so some otherwise-valid inputs may still be too large to package.
+
+A [video animator requested a separate post-render visual QA pass](https://github.com/JohnHeibel/ClaudeAnimationBase/issues/9), and a [video editor requested timestamped contact sheets](https://github.com/storytold/filmcraft/issues/4136). These are workflow signals, not proof of market size or sales. This pack organizes deterministic checks and review materials; it does not detect visual defects.

@@ -43,3 +43,13 @@ Use `preview_image_privacy_pack` for a free report of removable metadata in JPEG
 ## Caption batch QA
 
 Use `preview_caption_batch` for a free SRT or WebVTT check on one file up to 64 KiB. It counts caller-specified glossary terms, flags timestamp errors, overlapping or empty cues, and reading rates above 20 characters per second as a heuristic. Optional replacements apply only to cue text. It does not spellcheck. For batch reports and a checksummed LoaF containing the resulting captions, use `POST /v1/caption-batch` with x402: at most 20 files, 128 KiB each and 256 KiB total, US$0.10 in USDC on Base. Check the returned LoaF before editing or publishing.
+
+
+## Visual sequence review packs
+
+Use `preview_media_review_pack` for a free deterministic check of up to 3 PNG, JPEG, WebP, or GIF frames (64 KiB total) and optional SRT/WebVTT captions. The preview checks image signatures, dimensions, byte-identical duplicates, numeric filename gaps, timestamps, and which captions are active at each supplied timestamp. It does not judge visual quality or validate timestamps against a video. For the paid `POST /v1/media-review-pack` x402 endpoint, send up to 24 frames (96 KiB each, 160 KiB total) and one caption file up to 32 KiB. It returns a local HTML review gallery, JSON report, original assets and optional captions in a checksummed LoaF bundle for US$0.10 USDC on Base.
+
+
+## Visual sequence review packs
+
+Use `preview_media_review_pack` for a free deterministic check of up to 3 PNG, JPEG, WebP, or GIF frames (64 KiB total) and optional SRT/WebVTT captions. The preview checks image signatures, dimensions, byte-identical duplicates, numeric filename gaps, timestamps, and which captions are active at each supplied timestamp. It does not judge visual quality or validate timestamps against a video. For the paid `POST /v1/media-review-pack` x402 endpoint, send up to 24 frames (96 KiB each, 160 KiB total) and one caption file up to 32 KiB. It returns a local HTML review gallery, JSON report, original assets and optional captions in a checksummed LoaF bundle for US$0.10 USDC on Base.

@@ -15,5 +15,5 @@ test('caption preview validates file count, file size and publishes limits and O
   const multiple=await post('/v1/caption-batch-preview',{files:[{filename:'a.srt',content:sample},{filename:'b.srt',content:sample}]});assert.equal(multiple.status,400);
   const large=await post('/v1/caption-batch-preview',{files:[{filename:'a.srt',content:'x'.repeat(65537)}]});assert.equal(large.status,400);
   const limits=await app.request('/v1/caption-batch-limits',{},env);assert.deepEqual(await limits.json(),{maxFiles:20,maxFileBytes:131072,maxTotalBytes:262144,freeFileBytes:65536});
-  const spec=await (await app.request('/openapi.json',{},env)).json();assert.equal(spec.info.version,'0.18.0');assert.ok(spec.paths['/v1/caption-batch']);assert.ok(spec.paths['/v1/caption-batch-preview']);
+  const spec=await (await app.request('/openapi.json',{},env)).json();assert.equal(spec.info.version,'0.19.0');assert.ok(spec.paths['/v1/caption-batch']);assert.ok(spec.paths['/v1/caption-batch-preview']);
 });
