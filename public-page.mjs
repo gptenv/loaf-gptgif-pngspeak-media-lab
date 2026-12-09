@@ -75,11 +75,12 @@ export async function capturePublicPage(value,{fetcher=fetch,HTMLRewriterImpl=gl
   const type=response.headers.get('content-type')||'';if(!/^text\/html\b/i.test(type))throw new Error('Page is not served as HTML.');
   if(typeof HTMLRewriterImpl!=='function')throw new Error('HTMLRewriter is unavailable in this runtime.');
   const bytes=await readLimited(response,maxHtmlBytes,'HTML page');
-  const html=new TextDecoder('utf-8',{fatal:false}).decode(bytes);const metadata={title:'',description:'',headings:[],links:[],images:[],media:[]};
+  const html=new TextDecoder('utf-8',{fatal:false}).decode(bytes);const metadata={title:'',description:'',headings:[],links:[],images:[],media:[],socialTags:{}};
   let heading='';
   const rewriter=new HTMLRewriterImpl()
     .on('title',new class{ text(t){if(t.last)metadata.title+=t.text;else metadata.title+=t.text;} })
-    .on('meta',new class{ element(e){const name=(e.getAttribute('name')||e.getAttribute('property')||'').toLowerCase();if(['description','og:description'].includes(name)&&!metadata.description)metadata.description=e.getAttribute('content')||'';} })
+    .on('meta',new class{ element(e){const name=(e.getAttribute('name')||e.getAttribute('property')||'').toLowerCase(),content=(e.getAttribute('content')||'').trim();if(['description','og:description'].includes(name)&&!metadata.description)metadata.description=content;if(/^(og:[a-z0-9:_-]+|twitter:[a-z0-9:_-]+)$/.test(name)&&content&&!metadata.socialTags[name])metadata.socialTags[name]=content.slice(0,2000);} })
+    .on('link[rel][href]',new class{ element(e){if((e.getAttribute('rel')||'').toLowerCase().split(/\s+/).includes('canonical')){try{const u=new URL(e.getAttribute('href'),url);if(['http:','https:'].includes(u.protocol)&&u.href.length<=MAX_URL&&!metadata.canonicalUrl)metadata.canonicalUrl=u.href;}catch{}}} })
     .on('h1,h2,h3',new class{ element(e){heading='';} text(t){heading+=t.text;if(t.last&&heading.trim())metadata.headings.push(heading.trim().slice(0,500));} })
     .on('a[href]',new class{ element(e){if(metadata.links.length<PUBLIC_PAGE_LIMITS.maxAssets){try{const u=new URL(e.getAttribute('href'),url);if(['http:','https:'].includes(u.protocol)&&u.href.length<=MAX_URL)metadata.links.push({url:u.href,text:(e.getAttribute('aria-label')||e.getAttribute('title')||'').slice(0,300)});}catch{}}} })
     .on('img[src],source[src],video[src],audio[src],track[src]',new class{ element(e){if(metadata.images.length+metadata.media.length>=PUBLIC_PAGE_LIMITS.maxAssets)return;try{const u=new URL(e.getAttribute('src'),url);if(!['http:','https:'].includes(u.protocol)||u.href.length>MAX_URL)return;const type=e.tagName.toLowerCase();const item={url:u.href,alt:(e.getAttribute('alt')||'').slice(0,300),type,...(type==='track'?{kind:(e.getAttribute('kind')||'subtitles').slice(0,40),language:(e.getAttribute('srclang')||'').slice(0,40),label:(e.getAttribute('label')||'').slice(0,120)}:{})};if(item.type==='img')metadata.images.push(item);else metadata.media.push(item);}catch{}} });
@@ -104,7 +105,7 @@ export async function crawlPublicSite(value,{maxPages=4,depth=1,fetcher=fetch,HT
     const html=captured.archiveFiles?.find(file=>file.path==='page.html');
     if(!html)throw new Error('A captured page did not include its HTML payload.');
     htmlFiles.push(html.dataBase64);
-    pages.push({url:captured.url,depth:item.depth,bytes:captured.bytes,title:String(captured.title||'').slice(0,500),description:String(captured.description||'').slice(0,500),headings:(captured.headings||[]).slice(0,10).map(value=>String(value).slice(0,200)),links:(captured.links||[]).slice(0,10),images:(captured.images||[]).slice(0,5),media:(captured.media||[]).slice(0,5),mediaCaptionAudit:captured.mediaCaptionAudit||{playerCount:0,videoCount:0,audioCount:0,players:[],scope:'Static HTML markup indicators only.'}});
+    pages.push({url:captured.url,depth:item.depth,bytes:captured.bytes,title:String(captured.title||'').slice(0,500),description:String(captured.description||'').slice(0,500),canonicalUrl:captured.canonicalUrl||null,socialTags:captured.socialTags||{},headings:(captured.headings||[]).slice(0,10).map(value=>String(value).slice(0,200)),links:(captured.links||[]).slice(0,10),images:(captured.images||[]).slice(0,5),media:(captured.media||[]).slice(0,5),mediaCaptionAudit:captured.mediaCaptionAudit||{playerCount:0,videoCount:0,audioCount:0,players:[],scope:'Static HTML markup indicators only.'}});
     if(item.depth>=depth)continue;
     for(const link of captured.links||[]){
       if(queue.length+pages.length>=maxPages*4)break;
@@ -113,7 +114,7 @@ export async function crawlPublicSite(value,{maxPages=4,depth=1,fetcher=fetch,HT
   }
   if(!pages.length)throw new Error(`No pages could be captured: ${errors[0]?.error||'no eligible pages were found.'}`);
   const archiveFiles=htmlFiles.map((dataBase64,index)=>({path:`pages/${String(index+1).padStart(3,'0')}.html`,dataBase64}));
-  const manifest={capturedAt:new Date().toISOString(),startUrl:start.href,origin,maxPages,depth,pages:pages.map(({url,depth:pageDepth,bytes,title,description,headings,images,media,mediaCaptionAudit})=>({url,depth:pageDepth,bytes,title,description,headings,images,media,mediaCaptionAudit})),errors};
+  const manifest={capturedAt:new Date().toISOString(),startUrl:start.href,origin,maxPages,depth,pages:pages.map(({url,depth:pageDepth,bytes,title,description,canonicalUrl,socialTags,headings,images,media,mediaCaptionAudit})=>({url,depth:pageDepth,bytes,title,description,canonicalUrl,socialTags,headings,images,media,mediaCaptionAudit})),errors};
   archiveFiles.push({path:'crawl.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify(manifest))))});
   return {...manifest,pages,archiveFiles};
 }

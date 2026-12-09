@@ -29,6 +29,8 @@ Use the free `preview_web_release_diff` MCP tool or `POST /v1/web/release-diff-p
 
 The paid `POST /v1/web/release-diff` endpoint costs US$0.10 in USDC on Base using x402. It packages both captured HTML pages and the structured report into a checksummed LoaF archive, splits that archive into PNGSpeak visual shards, and creates a compact gptgif change-count summary. Keep the exact PNGSpeak and GIF outputs unchanged for recovery. This is a source capture and declared-asset comparison, not proof of what a browser rendered or that a linked file's bytes changed.
 
+Use `POST /v1/web/share-card-preview` for a free, robots-aware single-page check of Open Graph and X/Twitter card declarations, canonical URL consistency, and missing tags. The paid `POST /v1/web/share-card-audit` endpoint costs US$0.10 in USDC on Base and audits up to eight pages into a LoaF report with captured source HTML and PNGSpeak shards. It checks static markup only: card images are not fetched, scripts are not executed, and platform rendering is not predicted. A successful check means declarations are present, not that every social client will display them identically.
+
 ## Toolset
 
 - `inspect_loaf`: verify a LoaF one-line header and checksum.
