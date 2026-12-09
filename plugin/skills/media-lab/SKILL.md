@@ -11,7 +11,7 @@ Use the MCP tools to inspect and plan a media operation:
 - `plan_gptgif` estimates frames and raster work from source bytes using the reference grid.
 - `inspect_pngspeak_risk` reports capacity and round-trip risks; the current reference code implements decoding for PNGSpeak output.
 - `choose_container` and `compare_format_costs` compare these formats with native bytes.
-- `inspect_media_file`, `encode_pngspeak`, `decode_pngspeak`, `decode_loaf`, `encode_gptgif`, `encode_loaf`, and `encode_loaf_bundle` process caller-supplied base64 in memory with 256 KiB general and 8 KiB gptgif source limits.
+- `inspect_media_file`, `encode_pngspeak`, `decode_pngspeak`, `decode_loaf`, `encode_gptgif`, `decode_gptgif`, `encode_loaf`, and `encode_loaf_bundle` process caller-supplied data in memory. `decode_gptgif` recovers bytes exactly only from unchanged reference-compatible 640×480 output; it checks glyph bitmaps and rejects modifications instead of guessing. The encoder/decoder supports up to 8 KiB of source bytes.
 - `make_local_recipe` and `plan_media_bundle` produce commands/manifests to run locally.
 - `parse_vtt`, `rank_transcript_moments`, and `build_creator_pack` work on text the user supplies. Clip rankings are heuristic, not audio analysis or performance prediction.
 - `plan_public_site_crawl` creates a plan only. Follow robots.txt, site terms, rate limits, and bot controls; do not access private pages or circumvent restrictions.
@@ -21,7 +21,7 @@ Use the MCP tools to inspect and plan a media operation:
 ## Important format behavior
 
 - LoaF archives are SHA-256 labeled hex text of a gzipped tar. The checksum covers the ASCII hex payload. Only regular files and directories with safe relative paths are supported; symlinks and special tar entries are rejected.
-- gptgif encodes file bytes as visual hex glyphs in a GIF; the Worker encoder matches reference dimensions, palette, font and frame pixels. The existing reference decoder uses KMeans and exact recovery is not guaranteed.
+- gptgif encodes file bytes as visual hex glyphs in a GIF; the Worker encoder matches reference dimensions, palette, font and frame pixels. The strict decoder verifies each glyph and returns a SHA-256 digest. Resizing, recoloring, recompression, or using another encoder may prevent exact recovery; the upstream KMeans reference decoder remains approximate.
 - pngspeak stores bytes in RGBA pixels and an iTXt length hint. The current reference code implements decoding, though its README is stale. Resizing, metadata removal, recompression, or unsupported PNG filters can prevent exact recovery; compare hashes.
 
 For paid `/v1/media-audit`, explain the 0.05 USDC Base x402 quote before proceeding. Stripe is currently unavailable; it requires the operator to configure a secret first. Manual BTC, EVM, Interac and PayPal destinations do not automatically grant API access.

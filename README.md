@@ -11,7 +11,8 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 - `decode_loaf`: verify a LoaF checksum and USTAR entries, then return a file manifest and gzip-tar payload; it never extracts paths.
 - `inspect_media_file`: report size, format guess and SHA-256 for a base64 file.
 - `encode_pngspeak`, `decode_pngspeak`: encode/decode PNGSpeak-compatible RGBA PNGs.
-- `encode_gptgif`: render up to 8 KiB as a 640×480 hex-glyph GIF that matches the reference encoder's pixel output; exact recovery is not guaranteed by the current reference decoder.
+- `encode_gptgif`: render up to 8 KiB as a 640×480 hex-glyph GIF matching the reference encoder's pixel output; pair with `decode_gptgif` for exact recovery of unchanged output.
+- `decode_gptgif`: recover bytes from untouched 640×480 reference-compatible GIFs using strict per-pixel glyph matches. Resized, recolored, or recompressed frames are rejected rather than guessed; supports up to 8 KiB of source data.
 - `encode_loaf`: make a LoaF single-file archive using a sanitized basename.
 - `plan_gptgif`: estimate frame count, duration and raw raster work from input size.
 - `inspect_pngspeak_risk`: estimate raw RGBA capacity and report round-trip risk.
@@ -27,12 +28,13 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 ## Format limits
 
 - LoaF is a SHA-256 label over ASCII hex that represents a gzipped tar archive. The Worker verifies and decodes safe regular-file USTAR entries in memory, supports up to 100 files and 256 KiB total, and can return the original gzip-tar for local extraction. It rejects links and special tar entries and never writes paths.
-- gptgif renders hexadecimal glyphs into animated GIF frames. The plan uses the reference dimensions and character capacity; visual decode uses a classifier and should be validated locally.
+- gptgif renders hexadecimal glyphs into animated GIF frames. The strict decoder recovers unchanged reference-compatible output exactly and returns a SHA-256 digest; the upstream KMeans-based decoder is approximate, and transformations such as resizing or recompression can make exact recovery fail.
+- The strict gptgif decoder accepts GIF files up to 1,800,000 bytes and returns at most 8 KiB of recovered source data. Its third-party parser dependencies and MIT notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 - pngspeak writes arbitrary bytes into RGBA PNG pixel values and records the original byte length in an iTXt chunk. The Worker encoder output decodes in the reference decoder. Resizing, image recompression, metadata removal, or unsupported PNG filters can break recovery; compare output hashes before relying on it.
 
 ## MCP
 
-The REST file endpoints accept JSON with `dataBase64`, LoaF text, or a file list; see `/openapi.json` and `/v1/file-limits` for routes and caps. The gptgif encoder matches reference frames, but the existing decoder uses KMeans and cannot guarantee exact recovery.
+The REST file endpoints accept JSON with `dataBase64`, LoaF text, or a file list; see `/openapi.json` and `/v1/file-limits` for routes and caps. The gptgif encoder matches reference frames. `decode_gptgif` strictly recovers unchanged reference-compatible output and rejects modified glyphs; the upstream generic decoder uses KMeans and cannot guarantee exact recovery.
 
 Configure the hosted service after deployment:
 

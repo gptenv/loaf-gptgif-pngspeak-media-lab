@@ -1,8 +1,10 @@
 import gifenc from 'gifenc';
+import { parseGIF, decompressFrames } from 'gifuct-js';
 const { GIFEncoder } = gifenc;
 
 const MAX_SOURCE_BYTES = 256 * 1024;
 const MAX_BASE64_CHARS = 360_000;
+const MAX_GPTGIF_FILE_BYTES = 1_800_000;
 const PNG_SIGNATURE = Uint8Array.from([137,80,78,71,13,10,26,10]);
 
 function toBytes(value, label = 'data') {
@@ -254,4 +256,43 @@ export async function encodeGptgifBase64(input){
   return {bytes,mimeType:'image/gif',width,height,frames:Math.max(1,Math.ceil(hex.length/capacity)),sourceBytes:source.length,referenceCompatibleVisualEncoding:true};
 }
 
-export const FILE_LIMITS={maxSourceBytes:MAX_SOURCE_BYTES,maxBase64Characters:MAX_BASE64_CHARS,maxGptgifSourceBytes:8192,maxLoafFiles:MAX_LOAF_FILES,maxLoafTextCharacters:MAX_LOAF_TEXT_CHARS};
+export async function decodeGptgifBase64(input){
+  if(typeof input!=='string'||input.length>MAX_GPTGIF_FILE_BYTES*4/3||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(input))throw new Error('GIF must be valid base64 within the 1.8 MB encoded-file limit.');
+  const raw=atob(input);if(raw.length<13||raw.length>MAX_GPTGIF_FILE_BYTES)throw new Error('GIF must be between 13 bytes and 1.8 MB.');
+  const bytes=Uint8Array.from(raw,value=>value.charCodeAt(0));
+  let parsed;try{parsed=parseGIF(bytes.buffer);}catch{throw new Error('GIF structure is invalid or truncated.');}
+  if(parsed.lsd?.width!==640||parsed.lsd?.height!==480)throw new Error('Only 640×480 gptgif frames are supported.');
+  const imageFrames=(parsed.frames||[]).filter(frame=>frame.image);
+  if(imageFrames.length<1||imageFrames.length>4)throw new Error('gptgif must contain 1 to 4 image frames (up to 8 KiB of source data).');
+  for(const frame of imageFrames){const d=frame.image.descriptor;if(d.left!==0||d.top!==0||d.width!==640||d.height!==480)throw new Error('Every gptgif frame must cover the full 640×480 canvas.');}
+  let frames;try{frames=decompressFrames(parsed,false);}catch{throw new Error('GIF image data could not be decompressed.');}
+  const nibbles=[];let ended=false;
+  for(let frameIndex=0;frameIndex<frames.length;frameIndex++){
+    const frame=frames[frameIndex],colorTable=frame.colorTable||[];
+    if(!frame.pixels||frame.pixels.length!==640*480)throw new Error('GIF frame pixel data does not match its declared dimensions.');
+    let frameEnded=false;
+    for(let pos=0;pos<4800;pos++){
+      const x0=(pos%80)*8,y0=Math.floor(pos/80)*8,observed=[];let ink=0;
+      for(let dy=0;dy<8;dy++){
+        let bits=0;
+        for(let dx=0;dx<8;dx++){
+          const index=frame.pixels[(y0+dy)*640+x0+dx],color=colorTable[index]||[0,0,0];
+          if(index!==frame.transparentIndex&&(color[0]!==0||color[1]!==0||color[2]!==0)){bits|=1<<(7-dx);ink++;}
+        }
+        observed.push(bits);
+      }
+      let match=-1;
+      if(ink){for(let nibble=0;nibble<16;nibble++)if(GPTGIF_FONT[nibble].every((row,dy)=>row===observed[dy])){match=nibble;break;}}
+      if(match>=0){if(frameEnded||ended)throw new Error('GIF contains visible glyphs after padding; exact decoding stopped.');nibbles.push(match.toString(16));}
+      else if(!ink){frameEnded=true;ended=true;}
+      else throw new Error(`Frame ${frameIndex+1}, glyph ${pos+1} does not exactly match the gptgif font; the image may have been resized or altered.`);
+    }
+    if(frameEnded&&frameIndex<frames.length-1)throw new Error('A padded frame appears before the final frame; frame sequence is incomplete.');
+  }
+  const hex=nibbles.join('');if(hex.length%2)throw new Error('Decoded gptgif contains an incomplete byte.');
+  const output=new Uint8Array(hex.length/2);for(let i=0;i<output.length;i++)output[i]=Number.parseInt(hex.slice(i*2,i*2+2),16);
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',output));
+  return {bytes:output,mimeType:'application/octet-stream',sourceBytes:output.length,sha256:[...digest].map(value=>value.toString(16).padStart(2,'0')).join(''),frames:frames.length,exactGlyphMatch:true};
+}
+
+export const FILE_LIMITS={maxSourceBytes:MAX_SOURCE_BYTES,maxBase64Characters:MAX_BASE64_CHARS,maxGptgifSourceBytes:8192,maxGptgifFileBytes:MAX_GPTGIF_FILE_BYTES,maxLoafFiles:MAX_LOAF_FILES,maxLoafTextCharacters:MAX_LOAF_TEXT_CHARS};

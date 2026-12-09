@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "loaf-gptgif-pngspeak-media-lab",
-  "version": "0.9.0",
-  "description": "Encode multi-file LoaF bundles, decode and verify LoaF archives, use PNGSpeak and gptgif, and verify project handoffs.",
+  "version": "0.10.0",
+  "description": "Package LoaF archives, capture robots-aware websites, decode exact gptgif output, use PNGSpeak, and verify media handoffs.",
   "author": {
     "name": "Jeremy Carter"
   },
@@ -11,13 +11,13 @@
       "interface": {
         "displayName": "LoaF \u00b7 gptgif \u00b7 pngspeak Media Lab",
         "shortDescription": "Bundle and verify creator media",
-        "longDescription": "A creator media toolkit with multi-file LoaF bundles and verified LoaF decoding, PNGSpeak and gptgif encoders, PNGSpeak decoding, browser previews, streaming large-file handoff manifests, SHA-256 delivery comparison, transfer estimates, captions, robots-aware public page capture and bounded same-origin site crawls. Large media stays local in the handoff CLI; exact gptgif decoding is not guaranteed.",
+        "longDescription": "A creator media toolkit with multi-file LoaF bundles and verified LoaF decoding, PNGSpeak and gptgif encoders, strict exact-glyph decoding for unchanged gptgif output, browser previews, streaming large-file handoff manifests, SHA-256 delivery comparison, transfer estimates, captions, robots-aware public page capture and bounded same-origin site crawls. Resized, recolored or recompressed gptgif frames are rejected rather than guessed. Large project media stays local in the handoff CLI.",
         "developerName": "Jeremy Carter",
         "category": "Productivity",
         "capabilities": [
           "Interactive"
         ],
-        "defaultPrompt": "Help me inspect, encode, decode, or plan a LoaF, gptgif, or PNGSpeak workflow. Check size limits and compare hashes after round trips."
+        "defaultPrompt": "Help me inspect, encode, decode, or plan a LoaF, gptgif, or PNGSpeak workflow. For exact gptgif recovery, use the strict decoder on unchanged 640×480 output. Check size limits and compare hashes after round trips."
       }
     }
   }
