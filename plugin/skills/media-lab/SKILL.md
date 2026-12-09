@@ -38,3 +38,8 @@ For pages that expose subtitle tracks with `<track src>`, the media inventory in
 ## Image privacy packs
 
 Use `preview_image_privacy_pack` for a free report of removable metadata in JPEG, PNG, and WebP files. JPEG APP1/APP13/COM, PNG EXIF/text/time, and WebP EXIF/XMP containers are removed. `clean_image_privacy_sample` returns one losslessly cleaned sample up to 65,536 bytes. For larger packs, use `POST /v1/media-privacy-pack` with x402 payment: up to 20 files, 2 MiB each and 4 MiB total, US$0.10 in USDC on Base. The output reports source and clean hashes and does not recompress image data. A LoaF bundle is included when the cleaned output is at most 256 KiB. This removes listed common metadata containers only; verify the report because unrelated or proprietary metadata may remain.
+
+
+## Caption batch QA
+
+Use `preview_caption_batch` for a free SRT or WebVTT check on one file up to 64 KiB. It counts caller-specified glossary terms, flags timestamp errors, overlapping or empty cues, and reading rates above 20 characters per second as a heuristic. Optional replacements apply only to cue text. It does not spellcheck. For batch reports and a checksummed LoaF containing the resulting captions, use `POST /v1/caption-batch` with x402: at most 20 files, 128 KiB each and 256 KiB total, US$0.10 in USDC on Base. Check the returned LoaF before editing or publishing.

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "media-lab": {
+      "type": "streamable-http",
+      "url": "https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/mcp",
+      "headers": {}
+    }
+  }
+}

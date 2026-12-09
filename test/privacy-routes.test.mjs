@@ -15,9 +15,9 @@ test('privacy pack REST endpoint challenges unsigned requests before processing 
 });
 
 test('OpenAPI publishes privacy preview and paid pack routes',async()=>{
-  const response=await app.request('/openapi.json',{},env),spec=await response.json();assert.equal(spec.info.version,'0.17.0');assert.ok(spec.paths['/v1/media-privacy-preview']);assert.ok(spec.paths['/v1/media-privacy-pack']);
+  const response=await app.request('/openapi.json',{},env),spec=await response.json();assert.equal(spec.info.version,'0.18.0');assert.ok(spec.paths['/v1/media-privacy-preview']);assert.ok(spec.paths['/v1/media-privacy-pack']);
 });
 
-test('payments page offers a bounded free privacy preview and paid pack details',async()=>{
-  const response=await app.request('/payments',{},env),html=await response.text();assert.equal(response.status,200);assert.ok(html.includes('privacy-form'));assert.ok(html.includes('/v1/media-privacy-preview'));assert.ok(html.includes('US$0.10 in USDC on Base'));assert.ok(html.includes('Selected files are sent to the Worker only after you click Preview.'));
+test('payments page offers bounded image and caption previews plus paid pack details',async()=>{
+  const response=await app.request('/payments',{},env),html=await response.text();assert.equal(response.status,200);assert.ok(html.includes('privacy-form'));assert.ok(html.includes('/v1/media-privacy-preview'));assert.ok(html.includes('caption-form'));assert.ok(html.includes('/v1/caption-batch-preview'));assert.ok(html.includes('US$0.10 in USDC on Base'));assert.ok(html.includes('Selected files are sent to the Worker only after you click Preview.'));
 });
