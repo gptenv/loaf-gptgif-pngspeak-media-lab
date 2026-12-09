@@ -9,6 +9,7 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 - `inspect_loaf`: verify a LoaF one-line header and checksum.
 - `encode_loaf_bundle`: package up to 100 files (256 KiB total) with validated relative paths into one LoaF archive.
 - `decode_loaf`: verify a LoaF checksum and USTAR entries, then return a file manifest and gzip-tar payload; it never extracts paths.
+- `encode_loaf_visual`, `decode_loaf_visual`: carry an intact, verified LoaF text archive inside PNGSpeak or exact gptgif output, then recover and revalidate it. PNGSpeak supports LoaF text up to 256 KiB; gptgif supports up to 8 KiB.
 - `inspect_media_file`: report size, format guess and SHA-256 for a base64 file.
 - `encode_pngspeak`, `decode_pngspeak`: encode/decode PNGSpeak-compatible RGBA PNGs.
 - `encode_gptgif`: render up to 8 KiB as a 640×480 hex-glyph GIF matching the reference encoder's pixel output; pair with `decode_gptgif` for exact recovery of unchanged output.
@@ -34,7 +35,7 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 
 ## MCP
 
-The REST file endpoints accept JSON with `dataBase64`, LoaF text, or a file list; see `/openapi.json` and `/v1/file-limits` for routes and caps. The gptgif encoder matches reference frames. `decode_gptgif` strictly recovers unchanged reference-compatible output and rejects modified glyphs; the upstream generic decoder uses KMeans and cannot guarantee exact recovery.
+The REST file endpoints accept JSON with `dataBase64`, LoaF text, or a file list; see `/openapi.json` and `/v1/file-limits` for routes and caps. The gptgif encoder matches reference frames. `decode_gptgif` strictly recovers unchanged reference-compatible output and rejects modified glyphs; the upstream generic decoder uses KMeans and cannot guarantee exact recovery. The LoaF visual-carrier tools verify the archive before encoding and again after decoding; keep originals because image transformations may break recovery.
 
 Configure the hosted service after deployment:
 

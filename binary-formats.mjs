@@ -295,4 +295,27 @@ export async function decodeGptgifBase64(input){
   return {bytes:output,mimeType:'application/octet-stream',sourceBytes:output.length,sha256:[...digest].map(value=>value.toString(16).padStart(2,'0')).join(''),frames:frames.length,exactGlyphMatch:true};
 }
 
+export async function encodeLoafVisualBase64(content,format){
+  if(format!=='pngspeak'&&format!=='gptgif')throw new Error('format must be pngspeak or gptgif.');
+  const archive=await decodeLoafText(content);
+  const source=new TextEncoder().encode(content);
+  const encoded=format==='pngspeak'
+    ? await encodePngspeakBase64(bytesToBase64(source))
+    : await encodeGptgifBase64(bytesToBase64(source));
+  return {...encoded,archiveFiles:archive.archiveEntries,archiveSourceBytes:archive.sourceBytes,archiveTextBytes:source.length,archiveChecksumValid:archive.checksumValid,format,bytes:encoded.bytes};
+}
+
+export async function decodeLoafVisualBase64(input,format){
+  if(format!=='pngspeak'&&format!=='gptgif')throw new Error('format must be pngspeak or gptgif.');
+  const decoded=format==='pngspeak'
+    ? await decodePngspeakBase64(input)
+    : await decodeGptgifBase64(input);
+  let content;
+  try{content=new TextDecoder('utf-8',{fatal:true}).decode(decoded.bytes);}
+  catch{throw new Error('Decoded image does not contain valid UTF-8 LoaF text.');}
+  const archive=await decodeLoafText(content);
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',decoded.bytes));
+  return {content,archiveFiles:archive.archiveEntries,archiveSourceBytes:archive.sourceBytes,archiveTextBytes:decoded.bytes.length,archiveChecksumValid:archive.checksumValid,format,sourceBytes:decoded.bytes.length,sha256:[...digest].map(value=>value.toString(16).padStart(2,'0')).join(''),width:decoded.width,height:decoded.height,frames:decoded.frames,exactGlyphMatch:decoded.exactGlyphMatch};
+}
+
 export const FILE_LIMITS={maxSourceBytes:MAX_SOURCE_BYTES,maxBase64Characters:MAX_BASE64_CHARS,maxGptgifSourceBytes:8192,maxGptgifFileBytes:MAX_GPTGIF_FILE_BYTES,maxLoafFiles:MAX_LOAF_FILES,maxLoafTextCharacters:MAX_LOAF_TEXT_CHARS};
