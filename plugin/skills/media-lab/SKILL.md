@@ -34,3 +34,7 @@ For paid `/v1/media-audit`, explain the 0.05 USDC Base x402 quote before proceed
 - `index_loaf_captions` verifies a LoaF and extracts timed cues from included `.vtt` files into searchable transcript text without extracting files.
 
 For pages that expose subtitle tracks with `<track src>`, the media inventory includes track kind, language, and label. Select the desired `text/vtt` URL to capture it into LoaF with its SHA-256, then use `index_loaf_captions` to validate the LoaF and return cue timestamps and transcript text. Only markup-visible tracks are inventoried; scripts and cookies are not used.
+
+## Image privacy packs
+
+Use `preview_image_privacy_pack` for a free report of removable metadata in JPEG, PNG, and WebP files. JPEG APP1/APP13/COM, PNG EXIF/text/time, and WebP EXIF/XMP containers are removed. `clean_image_privacy_sample` returns one losslessly cleaned sample up to 65,536 bytes. For larger packs, use `POST /v1/media-privacy-pack` with x402 payment: up to 20 files, 2 MiB each and 4 MiB total, US$0.10 in USDC on Base. The output reports source and clean hashes and does not recompress image data. A LoaF bundle is included when the cleaned output is at most 256 KiB. This removes listed common metadata containers only; verify the report because unrelated or proprietary metadata may remain.
