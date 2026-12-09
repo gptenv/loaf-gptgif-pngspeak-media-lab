@@ -2,7 +2,7 @@
 
 An MCP toolkit for packaging, inspecting and planning media workflows around three gptenv formats: [LoaF](https://github.com/gptenv/loaf), [gptgif](https://github.com/gptenv/gptgif), and [pngspeak](https://github.com/gptenv/pngspeak). It adds transcript/VTT helpers, creator-copy drafts, format comparisons, local command recipes, and public-site crawl planning.
 
-The service provides free, bounded, stateless file tools for inputs up to 256 KiB. Requests are processed in memory and not intentionally retained. It can capture a robots-allowed public HTML page or crawl up to eight linked pages on the same origin and package the HTML plus a crawl manifest into a LoaF archive. Crawls are sequential, check robots.txt before every page, cap aggregate HTML at 180,000 bytes, skip off-origin links and redirects, and do not fetch linked assets or execute browser JavaScript. It does not perform video transcoding. Outputs should be verified by comparing SHA-256 hashes.
+The service provides free, bounded, stateless file tools for inputs up to 256 KiB. Requests are processed in memory and not intentionally retained. It can capture a robots-allowed public HTML page or crawl up to eight linked pages on the same origin and package the HTML plus a crawl manifest into a LoaF archive. A separate on-demand media workflow inventories page images, audio, and video, then archives only assets explicitly selected by the user. It checks robots.txt for each page and media host, follows same-host redirects only, accepts up to 8 selected files (128 KB each, 180 KB total), and writes a per-file SHA-256 manifest. No cookies or page scripts are used. Crawls cap aggregate HTML at 180,000 bytes and do not fetch linked assets. It does not perform video transcoding. Outputs should be verified by comparing SHA-256 hashes.
 
 ## Toolset
 
@@ -26,6 +26,7 @@ The service provides free, bounded, stateless file tools for inputs up to 256 Ki
 - `plan_public_site_crawl`: create a robots-aware public crawl plan. It does not evade bot protections.
 - `capture_public_page_to_loaf`: check robots.txt, fetch one bounded public HTML page, extract metadata and linked asset URLs, and bundle the page and manifest into LoaF. It does not download linked assets or render JavaScript.
 - `crawl_public_site_to_loaf`: sequentially crawl up to 8 linked pages at depth 0–2 on the starting origin, checking robots.txt for every page and bundling HTML plus a crawl manifest into LoaF. Aggregate HTML is capped at 180,000 bytes; off-origin links, private pages, and cross-origin redirects are not followed.
+- `inspect_public_media`, `capture_selected_media_to_loaf`: list public image/audio/video URLs from a robots-allowed page, then archive 1–8 explicitly selected URLs into a LoaF with exact file hashes. The page is fetched again before capture; each media host and path is checked against robots.txt, each file is capped at 128,000 bytes, and total media at 180,000 bytes. Only URLs found in the page are eligible; cross-origin redirects are rejected.
 
 ## Format limits
 

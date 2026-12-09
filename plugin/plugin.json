@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "loaf-gptgif-pngspeak-media-lab",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Verify LoaF archives and carry them through PNGSpeak or exact gptgif, capture public websites, and inspect media handoffs.",
   "author": {
     "name": "Jeremy Carter"
@@ -11,13 +11,13 @@
       "interface": {
         "displayName": "LoaF \u00b7 gptgif \u00b7 pngspeak Media Lab",
         "shortDescription": "Bundle and verify creator media",
-        "longDescription": "A creator media toolkit with multi-file LoaF bundles and verified LoaF decoding, PNGSpeak and gptgif encoders, strict exact-glyph decoding for unchanged gptgif output, browser previews, streaming large-file handoff manifests, SHA-256 delivery comparison, transfer estimates, captions, robots-aware public page capture and bounded same-origin site crawls. Resized, recolored or recompressed gptgif frames are rejected rather than guessed. Large project media stays local in the handoff CLI. New LoaF visual-carrier tools encode an intact archive as PNGSpeak or gptgif and recover it with checksum validation, or split a larger archive across up to eight images and reassemble it only after every shard and the full archive checksum pass.",
+        "longDescription": "A creator media toolkit with multi-file LoaF bundles and verified LoaF decoding, PNGSpeak and gptgif encoders, strict exact-glyph decoding for unchanged gptgif output, browser previews, streaming large-file handoff manifests, SHA-256 delivery comparison, transfer estimates, captions, robots-aware public page capture and bounded same-origin site crawls, plus explicit robots-checked image, audio, and video captures into checksummed LoaF bundles. Resized, recolored or recompressed gptgif frames are rejected rather than guessed. Large project media stays local in the handoff CLI. New LoaF visual-carrier tools encode an intact archive as PNGSpeak or gptgif and recover it with checksum validation, or split a larger archive across up to eight images and reassemble it only after every shard and the full archive checksum pass.",
         "developerName": "Jeremy Carter",
         "category": "Productivity",
         "capabilities": [
           "Interactive"
         ],
-        "defaultPrompt": "Help me inspect, encode, decode, or plan a LoaF, gptgif, or PNGSpeak workflow. For exact gptgif recovery, use the strict decoder on unchanged 640\u00d7480 output. Check size limits and compare hashes after round trips. You can also carry a verified LoaF archive inside PNGSpeak or gptgif and recover it. For larger archives, split the LoaF across up to eight PNGSpeak or gptgif images and reassemble all shards with checksum verification."
+        "defaultPrompt": "Help me inspect, encode, decode, or plan a LoaF, gptgif, or PNGSpeak workflow. For exact gptgif recovery, use the strict decoder on unchanged 640\u00d7480 output. Check size limits and compare hashes after round trips. You can also carry a verified LoaF archive inside PNGSpeak or gptgif and recover it. For larger archives, split the LoaF across up to eight PNGSpeak or gptgif images and reassemble all shards with checksum verification. You can also inventory public page media, select up to eight image, audio, or video URLs, and capture them into a checksummed LoaF bundle."
       }
     }
   }

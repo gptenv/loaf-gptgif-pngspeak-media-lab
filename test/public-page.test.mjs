@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {capturePublicPage,crawlPublicSite,fetchSameOrigin,readLimited,robotsAllows,validatePublicPageUrl} from '../public-page.mjs';
+import {capturePublicPage,captureSelectedMediaAssets,crawlPublicSite,fetchSameOrigin,readLimited,robotsAllows,validatePublicPageUrl} from '../public-page.mjs';
 
 test('public page URLs reject local, credentialed, and nonstandard-port targets',()=>{
   for(const value of ['file:///etc/passwd','http://localhost/','http://127.0.0.1/','https://user:pass@example.com/','https://example.com:8443/'])assert.throws(()=>validatePublicPageUrl(value));
@@ -66,4 +66,32 @@ test('site crawl validates public URL, page count, and depth caps',async()=>{
   await assert.rejects(crawlPublicSite('https://example.com/',{maxPages:9}),/maxPages/);
   await assert.rejects(crawlPublicSite('https://example.com/',{depth:3}),/depth/);
   await assert.rejects(crawlPublicSite('http://127.0.0.1/'),/Only public/);
+});
+
+test('selected media capture archives only discovered media and checksums the received bytes',async()=>{
+  const calls=[],bytes=Uint8Array.from([0,1,2,127,128,255]);
+  const result=await captureSelectedMediaAssets('https://example.com/article',['https://example.com/media/cover.png'],{
+    pageCapture:async url=>({url,title:'Example story',images:[{url:'https://example.com/media/cover.png',type:'img',alt:'Cover'}],media:[],archiveFiles:[]}),
+    fetcher:async url=>{calls.push(url.href);return url.pathname==='/robots.txt'?new Response('User-agent: *\nAllow: /'):
+      new Response(bytes,{status:200,headers:{'content-type':'image/png'}});}
+  });
+  assert.deepEqual(calls,['https://example.com/robots.txt','https://example.com/media/cover.png']);
+  assert.equal(result.assetCount,1);assert.equal(result.totalBytes,bytes.length);assert.match(result.assets[0].sha256,/^[a-f0-9]{64}$/);
+  assert.deepEqual(result.archiveFiles.map(file=>file.path),['media-capture.json','assets/001-cover.png']);
+  assert.deepEqual([...Uint8Array.from(atob(result.archiveFiles[1].dataBase64),character=>character.charCodeAt(0))],[...bytes]);
+  const manifest=JSON.parse(decodeURIComponent(escape(atob(result.archiveFiles[0].dataBase64))));assert.equal(manifest.assets[0].sha256,result.assets[0].sha256);
+});
+
+test('selected media capture requires a discovered URL and respects the media host robots rules',async()=>{
+  let fetches=0;const pageCapture=async url=>({url,title:'Example',images:[{url:'https://cdn.example.net/media/secret.jpg',type:'img'}],media:[],archiveFiles:[]});
+  await assert.rejects(captureSelectedMediaAssets('https://example.com/',['https://cdn.example.net/other.jpg'],{pageCapture,fetcher:async()=>{fetches++;return new Response('');}}),/match an image/);
+  assert.equal(fetches,0);
+  await assert.rejects(captureSelectedMediaAssets('https://example.com/',['https://cdn.example.net/media/secret.jpg'],{pageCapture,fetcher:async url=>{fetches++;return url.hostname==='cdn.example.net'?new Response('User-agent: *\nDisallow: /media/'):new Response('bad');}}),/robots.txt disallows/);
+  assert.equal(fetches,1);
+});
+
+test('selected media capture caps resource size and refuses non-media content',async()=>{
+  const pageCapture=async url=>({url,title:'Example',images:[{url:'https://example.com/a.png',type:'img'}],media:[],archiveFiles:[]});
+  await assert.rejects(captureSelectedMediaAssets('https://example.com/',['https://example.com/a.png'],{pageCapture,maxAssetBytes:4,fetcher:async url=>url.pathname==='/robots.txt'?new Response('User-agent: *\nAllow: /'):new Response(new Uint8Array(5),{headers:{'content-type':'image/png'}})}),/exceeds the 4-byte limit/);
+  await assert.rejects(captureSelectedMediaAssets('https://example.com/',['https://example.com/a.png'],{pageCapture,fetcher:async url=>url.pathname==='/robots.txt'?new Response('User-agent: *\nAllow: /'):new Response('not an image',{headers:{'content-type':'text/html'}})}),/Unsupported media content type/);
 });

@@ -1,5 +1,5 @@
 const MAX_URL=2048;
-export const PUBLIC_PAGE_LIMITS={maxHtmlBytes:180000,maxRobotsBytes:131072,maxRedirects:3,maxAssets:100,userAgent:'LoaFMediaLabBot/1.0 (+https://github.com/gptenv/loaf-gptgif-pngspeak-media-lab)'};
+export const PUBLIC_PAGE_LIMITS={maxHtmlBytes:180000,maxRobotsBytes:131072,maxRedirects:3,maxAssets:100,maxSelectedMediaAssets:8,maxMediaAssetBytes:128000,maxMediaTotalBytes:180000,userAgent:'LoaFMediaLabBot/1.0 (+https://github.com/gptenv/loaf-gptgif-pngspeak-media-lab)'};
 export function validatePublicPageUrl(value){
   if(typeof value!=='string'||value.length>MAX_URL)throw new Error('url must be a public HTTP(S) URL under 2048 characters.');
   let url;try{url=new URL(value);}catch{throw new Error('url must be a valid public HTTP(S) URL.');}
@@ -99,4 +99,81 @@ export async function crawlPublicSite(value,{maxPages=4,depth=1,fetcher=fetch,HT
   const manifest={capturedAt:new Date().toISOString(),startUrl:start.href,origin,maxPages,depth,pages:pages.map(({url,depth:pageDepth,bytes,title,description,headings})=>({url,depth:pageDepth,bytes,title,description,headings})),errors};
   archiveFiles.push({path:'crawl.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify(manifest))))});
   return {...manifest,archiveFiles};
+}
+
+async function readMediaRobots(origin,fetcher){
+  const robotsUrl=new URL('/robots.txt',origin);
+  let response;try{({response}=await fetchSameOrigin(robotsUrl,fetcher,PUBLIC_PAGE_LIMITS.maxRedirects));}catch(error){throw new Error(`Could not check media host robots.txt: ${error.message}`);}
+  if(!response.ok){await response.body?.cancel();throw new Error(`Media host robots.txt returned HTTP ${response.status}; media capture stopped.`);}
+  return new TextDecoder().decode(await readLimited(response,PUBLIC_PAGE_LIMITS.maxRobotsBytes,'robots.txt'));
+}
+
+async function fetchSelectedMediaAsset(value,fetcher,robotsCache,limit){
+  let current=validatePublicPageUrl(value);
+  const initialOrigin=current.origin;
+  for(let redirects=0;redirects<=PUBLIC_PAGE_LIMITS.maxRedirects;redirects++){
+    if(current.origin!==initialOrigin)throw new Error('Cross-origin media redirects are not followed.');
+    let robots=robotsCache.get(current.origin);
+    if(!robots){robots=await readMediaRobots(current.origin,fetcher);robotsCache.set(current.origin,robots);}
+    const policy=robotsAllows(robots,current,'LoaFMediaLabBot');
+    if(!policy.allowed)throw new Error(`robots.txt disallows this media URL (${policy.matchedRule}).`);
+    const response=await fetcher(current,{redirect:'manual',headers:{'user-agent':PUBLIC_PAGE_LIMITS.userAgent,accept:'image/*, audio/*, video/*;q=0.9'}});
+    if(response.status>=300&&response.status<=399){
+      const location=response.headers.get('location');
+      if(!location)throw new Error('Media host returned a redirect without a Location header.');
+      if(redirects===PUBLIC_PAGE_LIMITS.maxRedirects)throw new Error('Media exceeded the redirect limit.');
+      const next=validatePublicPageUrl(new URL(location,current).href);
+      if(next.origin!==initialOrigin)throw new Error('Cross-origin media redirects are not followed.');
+      current=next;continue;
+    }
+    if(response.status!==200){await response.body?.cancel();throw new Error(`Media returned HTTP ${response.status}.`);}
+    const contentType=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+    if(!/^(image\/(?:jpeg|png|gif|webp|avif)|audio\/[a-z0-9.+-]+|video\/[a-z0-9.+-]+)$/.test(contentType)){await response.body?.cancel();throw new Error(`Unsupported media content type: ${contentType||'missing'}.`)}
+    const declared=Number(response.headers.get('content-length'));
+    if(Number.isFinite(declared)&&declared>limit){await response.body?.cancel();throw new Error(`Media exceeds the ${limit}-byte per-file limit.`);}
+    return {url:current.href,contentType,bytes:await readLimited(response,limit,'Media file')};
+  }
+  throw new Error('Media exceeded the redirect limit.');
+}
+
+function toBase64(bytes){
+  let binary='';for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
+  return btoa(binary);
+}
+
+async function sha256Hex(bytes){
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  return [...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,'0')).join('');
+}
+
+export async function captureSelectedMediaAssets(value,selectedValues,{fetcher=fetch,HTMLRewriterImpl=globalThis.HTMLRewriter,pageCapture=capturePublicPage,maxAssetBytes=PUBLIC_PAGE_LIMITS.maxMediaAssetBytes,maxTotalBytes=PUBLIC_PAGE_LIMITS.maxMediaTotalBytes}={}){
+  if(!Array.isArray(selectedValues)||selectedValues.length<1||selectedValues.length>PUBLIC_PAGE_LIMITS.maxSelectedMediaAssets)throw new Error(`Select 1 to ${PUBLIC_PAGE_LIMITS.maxSelectedMediaAssets} media URLs from the captured page.`);
+  if(!Number.isInteger(maxAssetBytes)||maxAssetBytes<1||maxAssetBytes>PUBLIC_PAGE_LIMITS.maxMediaAssetBytes)throw new Error(`maxAssetBytes must be between 1 and ${PUBLIC_PAGE_LIMITS.maxMediaAssetBytes}.`);
+  if(!Number.isInteger(maxTotalBytes)||maxTotalBytes<1||maxTotalBytes>PUBLIC_PAGE_LIMITS.maxMediaTotalBytes)throw new Error(`maxTotalBytes must be between 1 and ${PUBLIC_PAGE_LIMITS.maxMediaTotalBytes}.`);
+  const page=await pageCapture(value,{fetcher,HTMLRewriterImpl});
+  const pageUrl=validatePublicPageUrl(page.url),available=new Map();
+  for(const item of [...(page.images||[]),...(page.media||[])]){try{const url=validatePublicPageUrl(item.url);available.set(url.href,{...item,url});}catch{}}
+  const selected=[];const seen=new Set();
+  for(const value of selectedValues){
+    const url=validatePublicPageUrl(value);
+    if(seen.has(url.href))throw new Error('Duplicate media URLs are not allowed.');
+    seen.add(url.href);
+    const item=available.get(url.href);if(!item)throw new Error('Every selected URL must match an image, audio, or video URL found on the captured page.');
+    selected.push(item);
+  }
+  const robotsCache=new Map();let totalBytes=0;const archiveFiles=[],assets=[];
+  for(let index=0;index<selected.length;index++){
+    const item=selected[index],remaining=maxTotalBytes-totalBytes;
+    if(remaining<=0)throw new Error(`Selected media exceeds the ${maxTotalBytes}-byte total limit.`);
+    const asset=await fetchSelectedMediaAsset(item.url.href,fetcher,robotsCache,Math.min(maxAssetBytes,remaining));
+    totalBytes+=asset.bytes.length;
+    const name=asset.url.split('/').at(-1).split(/[?#]/)[0].normalize('NFKD').replace(/[^a-zA-Z0-9._-]+/g,'_').replace(/^\.+/,'').slice(-80)||`asset-${index+1}`;
+    const path=`assets/${String(index+1).padStart(3,'0')}-${name}`;
+    const sha256=await sha256Hex(asset.bytes);
+    archiveFiles.push({path,dataBase64:toBase64(asset.bytes)});
+    assets.push({path,sourceUrl:item.url.href,finalUrl:asset.url,kind:item.type,contentType:asset.contentType,size:asset.bytes.length,sha256});
+  }
+  const manifest={schema:'loaf-media-capture-v1',capturedAt:new Date().toISOString(),pageUrl:pageUrl.href,title:String(page.title||'').slice(0,500),assets};
+  archiveFiles.unshift({path:'media-capture.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify(manifest))))});
+  return {pageUrl:pageUrl.href,title:manifest.title,assetCount:assets.length,totalBytes,assets,archiveFiles};
 }
