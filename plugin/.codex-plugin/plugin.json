@@ -8,7 +8,7 @@
     "capabilities": [
       "Interactive"
     ],
-    "defaultPrompt": "Help me inspect, encode, decode, or plan a LoaF, gptgif, or PNGSpeak workflow. For exact gptgif recovery, use the strict decoder on unchanged 640\u00d7480 output. Check size limits and compare hashes after round trips. You can also carry a verified LoaF archive inside PNGSpeak or gptgif and recover it. You can also split larger archives across up to eight images and reassemble them after checksum validation."
+    "defaultPrompt": "Help me inspect, encode, decode, or plan a LoaF, gptgif, or PNGSpeak workflow. For exact gptgif recovery, use the strict decoder on unchanged 640\u00d7480 output. Check size limits and compare hashes after round trips. You can also carry a verified LoaF archive inside PNGSpeak or gptgif and recover it. For larger archives, split the LoaF across up to eight PNGSpeak or gptgif images and reassemble all shards with checksum verification."
   },
   "name": "loaf-gptgif-pngspeak-media-lab",
   "version": "0.12.0",
