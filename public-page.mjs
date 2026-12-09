@@ -45,7 +45,8 @@ export async function fetchSameOrigin(url,fetcher,maxRedirects=PUBLIC_PAGE_LIMIT
   throw new Error('Page exceeded the redirect limit.');
 }
 
-export async function capturePublicPage(value,{fetcher=fetch,HTMLRewriterImpl=globalThis.HTMLRewriter}={}){
+export async function capturePublicPage(value,{fetcher=fetch,HTMLRewriterImpl=globalThis.HTMLRewriter,maxHtmlBytes=PUBLIC_PAGE_LIMITS.maxHtmlBytes}={}){
+  if(!Number.isInteger(maxHtmlBytes)||maxHtmlBytes<1||maxHtmlBytes>PUBLIC_PAGE_LIMITS.maxHtmlBytes)throw new Error(`maxHtmlBytes must be between 1 and ${PUBLIC_PAGE_LIMITS.maxHtmlBytes}.`);
   const target=validatePublicPageUrl(value);
   const robotsUrl=new URL('/robots.txt',target);let robotsResponse;
   try{({response:robotsResponse}=await fetchSameOrigin(robotsUrl,fetcher,PUBLIC_PAGE_LIMITS.maxRedirects));}catch(error){throw new Error(`Could not check robots.txt: ${error.message}`);}
@@ -57,16 +58,45 @@ export async function capturePublicPage(value,{fetcher=fetch,HTMLRewriterImpl=gl
   if(!response.ok)throw new Error(`Page returned HTTP ${response.status}.`);
   const type=response.headers.get('content-type')||'';if(!/^text\/html\b/i.test(type))throw new Error('Page is not served as HTML.');
   if(typeof HTMLRewriterImpl!=='function')throw new Error('HTMLRewriter is unavailable in this runtime.');
-  const bytes=await readLimited(response,PUBLIC_PAGE_LIMITS.maxHtmlBytes,'HTML page');
+  const bytes=await readLimited(response,maxHtmlBytes,'HTML page');
   const html=new TextDecoder('utf-8',{fatal:false}).decode(bytes);const metadata={title:'',description:'',headings:[],links:[],images:[],media:[]};
   let heading='';
   const rewriter=new HTMLRewriterImpl()
     .on('title',new class{ text(t){if(t.last)metadata.title+=t.text;else metadata.title+=t.text;} })
     .on('meta',new class{ element(e){const name=(e.getAttribute('name')||e.getAttribute('property')||'').toLowerCase();if(['description','og:description'].includes(name)&&!metadata.description)metadata.description=e.getAttribute('content')||'';} })
     .on('h1,h2,h3',new class{ element(e){heading='';} text(t){heading+=t.text;if(t.last&&heading.trim())metadata.headings.push(heading.trim().slice(0,500));} })
-    .on('a[href]',new class{ element(e){if(metadata.links.length<PUBLIC_PAGE_LIMITS.maxAssets){try{const u=new URL(e.getAttribute('href'),url);if(['http:','https:'].includes(u.protocol))metadata.links.push({url:u.href,text:e.getAttribute('aria-label')||e.getAttribute('title')||''});}catch{}}} })
-    .on('img[src],source[src],video[src],audio[src]',new class{ element(e){if(metadata.images.length+metadata.media.length>=PUBLIC_PAGE_LIMITS.maxAssets)return;try{const u=new URL(e.getAttribute('src'),url);if(!['http:','https:'].includes(u.protocol))return;const item={url:u.href,alt:e.getAttribute('alt')||'',type:e.tagName.toLowerCase()};if(item.type==='img')metadata.images.push(item);else metadata.media.push(item);}catch{}} });
+    .on('a[href]',new class{ element(e){if(metadata.links.length<PUBLIC_PAGE_LIMITS.maxAssets){try{const u=new URL(e.getAttribute('href'),url);if(['http:','https:'].includes(u.protocol)&&u.href.length<=MAX_URL)metadata.links.push({url:u.href,text:(e.getAttribute('aria-label')||e.getAttribute('title')||'').slice(0,300)});}catch{}}} })
+    .on('img[src],source[src],video[src],audio[src]',new class{ element(e){if(metadata.images.length+metadata.media.length>=PUBLIC_PAGE_LIMITS.maxAssets)return;try{const u=new URL(e.getAttribute('src'),url);if(!['http:','https:'].includes(u.protocol)||u.href.length>MAX_URL)return;const item={url:u.href,alt:(e.getAttribute('alt')||'').slice(0,300),type:e.tagName.toLowerCase()};if(item.type==='img')metadata.images.push(item);else metadata.media.push(item);}catch{}} });
   await rewriter.transform(new Response(html,{headers:{'content-type':'text/html;charset=utf-8'}})).text();
   for(const key of ['links','images','media'])metadata[key]=[...new Map(metadata[key].map(item=>[item.url,item])).values()];
   return {url:url.href,robots:{checked:true,allowed:true},bytes:bytes.length,...metadata,archiveFiles:[{path:'capture.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify({capturedAt:new Date().toISOString(),...metadata}))))},{path:'page.html',dataBase64:btoa(unescape(encodeURIComponent(html)))}]};
+}
+
+export async function crawlPublicSite(value,{maxPages=4,depth=1,fetcher=fetch,HTMLRewriterImpl=globalThis.HTMLRewriter,pageCapture=capturePublicPage}={}){
+  if(!Number.isInteger(maxPages)||maxPages<1||maxPages>8)throw new Error('maxPages must be an integer between 1 and 8.');
+  if(!Number.isInteger(depth)||depth<0||depth>2)throw new Error('depth must be an integer between 0 and 2.');
+  const start=validatePublicPageUrl(value),origin=start.origin,queue=[{url:start,depth:0}],visited=new Set(),pages=[],errors=[];
+  const maxTotalHtmlBytes=180000,maxPageBytes=Math.floor(maxTotalHtmlBytes/maxPages),htmlFiles=[];
+  while(queue.length&&pages.length<maxPages){
+    const item=queue.shift(),key=item.url.href;
+    if(visited.has(key))continue;visited.add(key);
+    let captured;
+    try{captured=await pageCapture(key,{fetcher,HTMLRewriterImpl,maxHtmlBytes:maxPageBytes});}
+    catch(error){errors.push({url:key,error:String(error.message||error).slice(0,300)});continue;}
+    if(new URL(captured.url).origin!==origin){errors.push({url:key,error:'Capture redirected outside the starting origin.'});continue;}
+    const html=captured.archiveFiles?.find(file=>file.path==='page.html');
+    if(!html)throw new Error('A captured page did not include its HTML payload.');
+    htmlFiles.push(html.dataBase64);
+    pages.push({url:captured.url,depth:item.depth,bytes:captured.bytes,title:String(captured.title||'').slice(0,500),description:String(captured.description||'').slice(0,500),headings:(captured.headings||[]).slice(0,10).map(value=>String(value).slice(0,200)),links:(captured.links||[]).slice(0,10),images:(captured.images||[]).slice(0,5),media:(captured.media||[]).slice(0,5)});
+    if(item.depth>=depth)continue;
+    for(const link of captured.links||[]){
+      if(queue.length+pages.length>=maxPages*4)break;
+      try{const next=validatePublicPageUrl(new URL(link.url,captured.url).href);if(next.origin!==origin)continue;const nextKey=next.href;if(!visited.has(nextKey)&&!queue.some(entry=>entry.url.href===nextKey))queue.push({url:next,depth:item.depth+1});}catch{}
+    }
+  }
+  if(!pages.length)throw new Error(`No pages could be captured: ${errors[0]?.error||'no eligible pages were found.'}`);
+  const archiveFiles=htmlFiles.map((dataBase64,index)=>({path:`pages/${String(index+1).padStart(3,'0')}.html`,dataBase64}));
+  const manifest={capturedAt:new Date().toISOString(),startUrl:start.href,origin,maxPages,depth,pages:pages.map(({url,depth:pageDepth,bytes,title,description,headings})=>({url,depth:pageDepth,bytes,title,description,headings})),errors};
+  archiveFiles.push({path:'crawl.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify(manifest))))});
+  return {...manifest,archiveFiles};
 }

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {capturePublicPage,fetchSameOrigin,readLimited,robotsAllows,validatePublicPageUrl} from '../public-page.mjs';
+import {capturePublicPage,crawlPublicSite,fetchSameOrigin,readLimited,robotsAllows,validatePublicPageUrl} from '../public-page.mjs';
 
 test('public page URLs reject local, credentialed, and nonstandard-port targets',()=>{
   for(const value of ['file:///etc/passwd','http://localhost/','http://127.0.0.1/','https://user:pass@example.com/','https://example.com:8443/'])assert.throws(()=>validatePublicPageUrl(value));
@@ -36,4 +36,34 @@ test('page capture stops when robots.txt denies the requested path',async()=>{
   let pageFetched=false;
   const fetcher=async url=>url.pathname==='/robots.txt'?new Response('User-agent: *\nDisallow: /private/',{status:200}):(pageFetched=true,new Response('<title>secret</title>',{status:200,headers:{'content-type':'text/html'}}));
   await assert.rejects(capturePublicPage('https://example.com/private/page',{fetcher}),/robots.txt disallows/);assert.equal(pageFetched,false);
+});
+
+test('site crawl follows bounded same-origin links once and packages fetched HTML',async()=>{
+  const calls=[];
+  const pageCapture=async url=>{
+    calls.push(url);
+    if(url.endsWith('/skip'))throw new Error('robots.txt disallows this URL.');
+    const links=url.endsWith('/')?['/a','/b','https://other.example/','/skip','/a#top'].map(path=>({url:new URL(path,url).href})):[];
+    return {url,bytes:11,title:url,description:'',headings:[],links,images:[],media:[],archiveFiles:[{path:'page.html',dataBase64:btoa(`<h1>${url}</h1>`)}]};
+  };
+  const result=await crawlPublicSite('https://example.com/',{maxPages:3,depth:2,pageCapture});
+  assert.deepEqual(calls,['https://example.com/','https://example.com/a','https://example.com/b']);
+  assert.equal(result.pages.length,3);assert.equal(result.errors.length,0);
+  assert.deepEqual(result.archiveFiles.map(file=>file.path),['pages/001.html','pages/002.html','pages/003.html','crawl.json']);
+  const manifest=JSON.parse(decodeURIComponent(escape(atob(result.archiveFiles.at(-1).dataBase64))));
+  assert.equal(manifest.pages.length,3);assert.equal(manifest.origin,'https://example.com');
+});
+
+test('site crawl records blocked child pages without stopping allowed captures',async()=>{
+  const result=await crawlPublicSite('https://example.com/',{maxPages:2,depth:1,pageCapture:async url=>{
+    if(url.endsWith('/private'))throw new Error('robots.txt disallows this URL.');
+    return {url,bytes:4,title:'home',description:'',headings:[],links:[{url:'https://example.com/private'}],images:[],media:[],archiveFiles:[{path:'page.html',dataBase64:btoa('home')}]};
+  }});
+  assert.equal(result.pages.length,1);assert.match(result.errors[0].error,/robots\.txt disallows/);
+});
+
+test('site crawl validates public URL, page count, and depth caps',async()=>{
+  await assert.rejects(crawlPublicSite('https://example.com/',{maxPages:9}),/maxPages/);
+  await assert.rejects(crawlPublicSite('https://example.com/',{depth:3}),/depth/);
+  await assert.rejects(crawlPublicSite('http://127.0.0.1/'),/Only public/);
 });
