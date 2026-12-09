@@ -62,3 +62,10 @@ Use `preview_timecoded_paper_edit` to preview one SRT or WebVTT file (up to 64 K
 ## Search a caption library
 
 Use `search_caption_library_preview` for one caller-supplied SRT or WebVTT file up to 64 KiB and one literal phrase. It returns matching cue timecodes, source filename and adjacent cue context. For up to 12 files (64 KiB each, 128 KiB total), 5,000 cues and 50 phrases, use `POST /v1/caption-search-kit` with x402 for US$0.10 USDC on Base. The LoaF bundle contains JSON, Markdown and CSV match reports, a source manifest and the original caption files. Optional source metadata records the source media filename, caller-provided SHA-256, byte size, duration and frame rate, but source media is not uploaded or independently verified. Search is a case-insensitive substring match over supplied captions; no media is fetched or transcribed.
+
+
+## Compare public web releases
+
+Use `preview_web_release_diff` with a `beforeUrl` and `afterUrl` for a free static comparison of title, description, headings, links, image URLs, and declared media URLs. Both pages must allow the service in `robots.txt`. The capture is bounded to 64 KB per page, follows same-origin redirects only, does not run JavaScript, and does not fetch linked assets.
+
+For the evidence pack, call `POST /v1/web/release-diff` with x402 payment of US$0.10 USDC on Base. It returns the exact two source HTML pages and diff report in a checksummed LoaF archive, PNGSpeak shards carrying that archive, and a compact gptgif summary. Do not claim browser-rendered or linked-file-byte changes; this compares static source markup and declared URLs. Keep visual carriers unchanged to preserve exact recovery.

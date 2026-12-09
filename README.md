@@ -23,6 +23,12 @@ The free `preview_caption_batch` MCP tool and `/v1/caption-batch-preview` route 
 
 A [Subtitle Edit feature request](https://github.com/SubtitleEdit/subtitleedit/issues/9813) asked for multi-file find/replace, aggregate duration, spell/term checking and QA. That issue later went stale and closed, so it is an observed request rather than market validation.
 
+## Web release diff packs
+
+Use the free `preview_web_release_diff` MCP tool or `POST /v1/web/release-diff-preview` to compare two public HTML releases. It reports title and description changes plus added, removed, and unchanged headings, links, image URLs, and declared audio/video/caption URLs. Each capture checks `robots.txt`, permits only same-origin redirects, and caps each source page at 64 KB. It does not render JavaScript or fetch linked assets.
+
+The paid `POST /v1/web/release-diff` endpoint costs US$0.10 in USDC on Base using x402. It packages both captured HTML pages and the structured report into a checksummed LoaF archive, splits that archive into PNGSpeak visual shards, and creates a compact gptgif change-count summary. Keep the exact PNGSpeak and GIF outputs unchanged for recovery. This is a source capture and declared-asset comparison, not proof of what a browser rendered or that a linked file's bytes changed.
+
 ## Toolset
 
 - `inspect_loaf`: verify a LoaF one-line header and checksum.
