@@ -9,6 +9,10 @@ The service provides free, bounded, stateless LoaF tools for inputs up to 256 Ki
 
 Use `preview_timecoded_paper_edit` for a free single-file SRT/WebVTT preview (up to 64 KiB). It produces readable dialogue with source timecodes and WebVTT voice labels when supplied. The paid `POST /v1/paper-edit-kit` endpoint costs US$0.10 USDC on Base and accepts up to 12 caption files (64 KiB each, 128 KiB total), up to 5,000 cues, and 100 manually selected source ranges. Its LoaF bundle contains a searchable local HTML transcript reviewer, timecoded cue and paragraph Markdown/CSV exports, transcript and selection CSVs, a JSON manifest, and the original caption files. Source selections remain proposals for an editor; the service does not transcribe, inspect, or cut video. Check the generated LoaF size and verify selected ranges against the source media.
 
+## Caption library search
+
+Use `search_caption_library_preview` for a free, one-file SRT/WebVTT literal phrase search (up to 64 KiB). Results include the source filename, exact cue timecodes and neighboring cue context. The paid `POST /v1/caption-search-kit` endpoint costs US$0.10 USDC on Base and searches up to 12 caption files, 5,000 cues and 50 phrases. It packages timecoded matches as CSV, Markdown and JSON plus the original captions in a checksummed LoaF archive. Matching is a case-insensitive substring search; this does not transcribe or fetch media.
+
 ## Caption batch QA
 
 The free `preview_caption_batch` MCP tool and `/v1/caption-batch-preview` route check one SRT or WebVTT file up to 64 KiB. They report cue counts, per-file duration, timestamp errors, overlaps, empty cues, a reading-rate heuristic, and caller-supplied glossary counts. Optional exact text replacements affect cue text only. The paid `POST /v1/caption-batch` endpoint accepts up to 20 files (128 KiB each, 256 KiB total), performs the same analysis and returns a LoaF bundle with the output captions for US$0.10 in USDC on Base using x402. No spelling dictionary or language model is used; review heuristic flags and output in your subtitle editor.

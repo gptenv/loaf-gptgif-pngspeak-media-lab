@@ -55,3 +55,8 @@ Use `preview_media_caption_coverage` for a free one-page public HTML markup scan
 ## Timecoded paper edit kits
 
 Use `preview_timecoded_paper_edit` to preview one SRT or WebVTT file (up to 64 KiB) as readable dialogue with source timecodes. WebVTT `<v Speaker>` labels are preserved when present. For up to 12 files, supply up to 100 manually chosen time ranges to `POST /v1/paper-edit-kit` with x402 payment (US$0.10 USDC on Base). The LoaF archive includes searchable local HTML, cue-level and paragraph-level Markdown/CSV, selection CSV, report JSON and the caption sources. Paragraphs combine adjacent cues only when source filename and speaker match and the next cue begins within `paragraphGapMs` (default 1500 ms, maximum 10000 ms); both timecodes and first/last cue numbers remain in the export. The free preview accepts the same option. Paragraphs merge adjacent cues from the same source and speaker within a configurable gap (default 1.5 seconds, maximum 10 seconds) while preserving source timecodes and cue numbers. It does not transcribe or modify video. Review every proposed range against the original media before editing.
+
+
+## Search a caption library
+
+Use `search_caption_library_preview` for one caller-supplied SRT or WebVTT file up to 64 KiB and one literal phrase. It returns matching cue timecodes, source filename and adjacent cue context. For up to 12 files (64 KiB each, 128 KiB total), 5,000 cues and 50 phrases, use `POST /v1/caption-search-kit` with x402 for US$0.10 USDC on Base. The LoaF bundle contains JSON, Markdown and CSV match reports plus the original caption files. Search is a case-insensitive substring match over supplied captions; no media is fetched or transcribed.
