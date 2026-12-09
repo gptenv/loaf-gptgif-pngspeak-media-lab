@@ -318,4 +318,63 @@ export async function decodeLoafVisualBase64(input,format){
   return {content,archiveFiles:archive.archiveEntries,archiveSourceBytes:archive.sourceBytes,archiveTextBytes:decoded.bytes.length,archiveChecksumValid:archive.checksumValid,format,sourceBytes:decoded.bytes.length,sha256:[...digest].map(value=>value.toString(16).padStart(2,'0')).join(''),width:decoded.width,height:decoded.height,frames:decoded.frames,exactGlyphMatch:decoded.exactGlyphMatch};
 }
 
-export const FILE_LIMITS={maxSourceBytes:MAX_SOURCE_BYTES,maxBase64Characters:MAX_BASE64_CHARS,maxGptgifSourceBytes:8192,maxGptgifFileBytes:MAX_GPTGIF_FILE_BYTES,maxLoafFiles:MAX_LOAF_FILES,maxLoafTextCharacters:MAX_LOAF_TEXT_CHARS};
+const VISUAL_SHARD_MAGIC=new TextEncoder().encode('LOAFVS1\n');
+const VISUAL_SHARD_MAX=8;
+const hexDigest=async bytes=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(value=>value.toString(16).padStart(2,'0')).join('');
+
+function makeVisualShardPacket(header,payload){
+  const meta=new TextEncoder().encode(JSON.stringify(header));
+  if(meta.length>65535)throw new Error('Visual shard metadata is too large.');
+  const packet=new Uint8Array(VISUAL_SHARD_MAGIC.length+2+meta.length+payload.length);
+  packet.set(VISUAL_SHARD_MAGIC,0);packet[VISUAL_SHARD_MAGIC.length]=meta.length>>>8;packet[VISUAL_SHARD_MAGIC.length+1]=meta.length&255;
+  packet.set(meta,VISUAL_SHARD_MAGIC.length+2);packet.set(payload,VISUAL_SHARD_MAGIC.length+2+meta.length);
+  return packet;
+}
+
+function parseVisualShardPacket(packet,format){
+  if(packet.length<VISUAL_SHARD_MAGIC.length+2||!VISUAL_SHARD_MAGIC.every((value,index)=>packet[index]===value))throw new Error('Image is not a LoaF visual shard.');
+  const size=packet[VISUAL_SHARD_MAGIC.length]*256+packet[VISUAL_SHARD_MAGIC.length+1],start=VISUAL_SHARD_MAGIC.length+2,end=start+size;
+  if(!size||end>packet.length)throw new Error('Visual shard metadata is truncated.');
+  let header;try{header=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(packet.subarray(start,end)));}catch{throw new Error('Visual shard metadata is invalid.');}
+  const payload=packet.subarray(end);
+  if(header?.schema!=='loaf-visual-shard-v1'||header.format!==format||!Number.isInteger(header.index)||!Number.isInteger(header.total)||header.total<1||header.total>VISUAL_SHARD_MAX||header.index<0||header.index>=header.total||!Number.isInteger(header.byteLength)||header.byteLength!==payload.length||!/^[a-f0-9]{64}$/.test(header.bundleSha256||'')||!/^[a-f0-9]{64}$/.test(header.chunkSha256||''))throw new Error('Visual shard header is invalid or does not match the selected format.');
+  return {header,payload};
+}
+
+export async function encodeLoafVisualShards(content,format){
+  if(format!=='pngspeak'&&format!=='gptgif')throw new Error('format must be pngspeak or gptgif.');
+  const archive=await decodeLoafText(content),source=new TextEncoder().encode(content),bundleSha256=await hexDigest(source);
+  const chunkSize=format==='pngspeak'?250*1024:7600,total=Math.ceil(source.length/chunkSize);
+  if(total>VISUAL_SHARD_MAX)throw new Error(`This ${format} archive needs ${total} shards; the limit is ${VISUAL_SHARD_MAX}. Use PNGSpeak for larger archives or reduce the archive size.`);
+  const shards=[];
+  for(let index=0;index<total;index++){
+    const payload=source.slice(index*chunkSize,Math.min(source.length,(index+1)*chunkSize)),chunkSha256=await hexDigest(payload);
+    const packet=makeVisualShardPacket({schema:'loaf-visual-shard-v1',format,index,total,bundleSha256,byteLength:payload.length,chunkSha256},payload);
+    const encoded=format==='pngspeak'?await encodePngspeakBase64(bytesToBase64(packet)):await encodeGptgifBase64(bytesToBase64(packet));
+    shards.push({index,total,format,mimeType:encoded.mimeType,width:encoded.width,height:encoded.height,frames:encoded.frames,shardBytes:packet.length,chunkBytes:payload.length,chunkSha256,dataBase64:bytesToBase64(encoded.bytes)});
+  }
+  return {format,total,chunkSize,sourceBytes:source.length,bundleSha256,archiveChecksumValid:archive.checksumValid,archiveFiles:archive.archiveEntries,archiveSourceBytes:archive.sourceBytes,shards};
+}
+
+export async function decodeLoafVisualShards(inputs,format){
+  if(format!=='pngspeak'&&format!=='gptgif')throw new Error('format must be pngspeak or gptgif.');
+  if(!Array.isArray(inputs)||inputs.length<1||inputs.length>VISUAL_SHARD_MAX)throw new Error(`Provide 1 to ${VISUAL_SHARD_MAX} visual shards.`);
+  const decoded=[];
+  for(const input of inputs){
+    const carrier=format==='pngspeak'?await decodePngspeakBase64(input.dataBase64):await decodeGptgifBase64(input.dataBase64);
+    decoded.push(parseVisualShardPacket(carrier.bytes,format));
+  }
+  const {total,bundleSha256}=decoded[0].header;
+  if(inputs.length!==total||decoded.some(({header})=>header.total!==total||header.bundleSha256!==bundleSha256))throw new Error('Visual shard set is incomplete or mixes different LoaF archives.');
+  decoded.sort((a,b)=>a.header.index-b.header.index);
+  if(decoded.some(({header},index)=>header.index!==index))throw new Error('Visual shard set has a duplicate or missing index.');
+  for(const {header,payload} of decoded)if(await hexDigest(payload)!==header.chunkSha256)throw new Error(`Visual shard ${header.index+1} checksum mismatch.`);
+  const length=decoded.reduce((sum,item)=>sum+item.payload.length,0),bytes=new Uint8Array(length);let offset=0;
+  for(const item of decoded){bytes.set(item.payload,offset);offset+=item.payload.length;}
+  if(await hexDigest(bytes)!==bundleSha256)throw new Error('Reassembled LoaF text checksum mismatch.');
+  let content;try{content=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}catch{throw new Error('Reassembled visual shards do not contain valid UTF-8 LoaF text.');}
+  const archive=await decodeLoafText(content);
+  return {content,format,total,sourceBytes:length,bundleSha256,archiveChecksumValid:archive.checksumValid,archiveFiles:archive.archiveEntries,archiveSourceBytes:archive.sourceBytes,shardIndexes:decoded.map(item=>item.header.index)};
+}
+
+export const FILE_LIMITS={maxSourceBytes:MAX_SOURCE_BYTES,maxBase64Characters:MAX_BASE64_CHARS,maxGptgifSourceBytes:8192,maxGptgifFileBytes:MAX_GPTGIF_FILE_BYTES,maxLoafFiles:MAX_LOAF_FILES,maxLoafTextCharacters:MAX_LOAF_TEXT_CHARS,maxLoafVisualShards:VISUAL_SHARD_MAX};
