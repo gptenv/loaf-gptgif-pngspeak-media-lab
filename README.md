@@ -4,6 +4,10 @@ An MCP toolkit for packaging, inspecting and planning media workflows around thr
 
 The service provides free, bounded, stateless LoaF tools for inputs up to 256 KiB, plus separate image privacy endpoints capped at 2 MiB per file and 4 MiB per batch. Requests are processed in memory and not intentionally retained. It also provides a metadata privacy pack for JPEG, PNG, and WebP: one free sample image up to 65,536 bytes, free report-only batch previews (up to 20 files / 4 MiB), and paid lossless batch output for $0.10 USDC on Base (up to 20 files / 4 MiB). Image data is not recompressed; files are handled in memory. It can capture a robots-allowed public HTML page or crawl up to eight linked pages on the same origin and package the HTML plus a crawl manifest into a LoaF archive. A separate on-demand media workflow inventories page images, audio, and video, then archives only assets explicitly selected by the user. It checks robots.txt for each page and media host, follows same-host redirects only, accepts up to 8 selected files (128 KB each, 180 KB total), and writes a per-file SHA-256 manifest. No cookies or page scripts are used. Crawls cap aggregate HTML at 180,000 bytes and do not fetch linked assets. It does not perform video transcoding. Outputs should be verified by comparing SHA-256 hashes.
 
+## Verified visual media capsules
+
+`build_verified_media_capsule` and `POST /v1/media-capsule` turn several handoff steps into one verified operation. Supply 1–99 files whose combined bytes plus the generated manifest fit the 256 KiB LoaF limit, choose `pngspeak` or `gptgif`, and receive a LoaF archive with a generated `capsule/manifest.json`, per-file SHA-256 values, and indexed visual shards. Before returning, the service decodes the LoaF and checks every source file hash, then decodes all visual shards and verifies the complete recovered LoaF. The free operation is stateless and keeps file bytes in memory. Keep PNGSpeak/GIF carriers unchanged; image optimization or other transformations can break exact decoding. gptgif's 8 KiB per-shard byte ceiling means large archives should use PNGSpeak or be reduced with `select_loaf_files` first.
+
 
 ## Timecoded paper edit kits
 
@@ -27,6 +31,7 @@ A [Subtitle Edit feature request](https://github.com/SubtitleEdit/subtitleedit/i
 - `select_loaf_files`: verify a LoaF and create a new checksummed subset from exact paths and/or directory prefixes, preserving safe paths and per-file hashes. Use the smaller archive for caption indexing or PNGSpeak/gptgif visual carriers.
 - `encode_loaf_visual`, `decode_loaf_visual`: carry an intact, verified LoaF text archive inside PNGSpeak or exact gptgif output, then recover and revalidate it.
 - `encode_loaf_visual_shards`, `decode_loaf_visual_shards`: split a verified LoaF archive across up to 8 indexed PNGSpeak or gptgif files and reassemble them in any order. Each shard and the complete LoaF are checksum-verified. Each PNGSpeak shard carries about 250 KiB; each gptgif shard about 7.6 KiB.
+- `build_verified_media_capsule`: package caller-supplied files with a generated integrity manifest, create a LoaF archive, make PNGSpeak/gptgif carriers, and verify both archive and visual-carrier round trips before returning.
 - `inspect_media_file`: report size, format guess and SHA-256 for a base64 file.
 - `preview_image_privacy_pack`, `POST /v1/media-privacy-preview`: report removable JPEG APP1/APP13/COM, PNG EXIF/text/time, and WebP EXIF/XMP metadata for up to 20 images (2 MiB each, 4 MiB total) with before/after SHA-256. Preview output contains no image payload.
 - `clean_image_privacy_sample`: free lossless sample for one supported image up to 65,536 bytes.
