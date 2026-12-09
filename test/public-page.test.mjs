@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {capturePublicPage,captureSelectedMediaAssets,crawlPublicSite,fetchSameOrigin,readLimited,robotsAllows,validatePublicPageUrl} from '../public-page.mjs';
+import {capturePublicPage,captureSelectedMediaAssets,captureCrawledSiteMedia,crawlPublicSite,fetchSameOrigin,readLimited,robotsAllows,validatePublicPageUrl} from '../public-page.mjs';
 
 test('public page URLs reject local, credentialed, and nonstandard-port targets',()=>{
   for(const value of ['file:///etc/passwd','http://localhost/','http://127.0.0.1/','https://user:pass@example.com/','https://example.com:8443/'])assert.throws(()=>validatePublicPageUrl(value));
@@ -94,4 +94,10 @@ test('selected media capture caps resource size and refuses non-media content',a
   const pageCapture=async url=>({url,title:'Example',images:[{url:'https://example.com/a.png',type:'img'}],media:[],archiveFiles:[]});
   await assert.rejects(captureSelectedMediaAssets('https://example.com/',['https://example.com/a.png'],{pageCapture,maxAssetBytes:4,fetcher:async url=>url.pathname==='/robots.txt'?new Response('User-agent: *\nAllow: /'):new Response(new Uint8Array(5),{headers:{'content-type':'image/png'}})}),/exceeds the 4-byte limit/);
   await assert.rejects(captureSelectedMediaAssets('https://example.com/',['https://example.com/a.png'],{pageCapture,fetcher:async url=>url.pathname==='/robots.txt'?new Response('User-agent: *\nAllow: /'):new Response('not an image',{headers:{'content-type':'text/html'}})}),/Unsupported media content type/);
+});
+
+test('site media capture bundles selected media from crawled pages with per-asset hashes',async()=>{
+  const pageCapture=async url=>({url,title:url.endsWith('/article')?'Story':'Home',bytes:8,description:'',headings:[],links:url.endsWith('/')?[{url:'https://example.com/article'}]:[],images:url.endsWith('/article')?[{url:'https://example.com/assets/cover.png',type:'img'}]:[],media:[],archiveFiles:[{path:'page.html',dataBase64:btoa('<p>page</p>')}]});
+  const result=await captureCrawledSiteMedia('https://example.com/',{mediaUrls:['https://example.com/assets/cover.png'],maxPages:2,depth:1,pageCapture,fetcher:async url=>url.pathname==='/robots.txt'?new Response('User-agent: *\\nAllow: /'):new Response(Uint8Array.from([1,2,3]),{headers:{'content-type':'image/png'}})});
+  assert.equal(result.assetCount,1);assert.equal(result.totalBytes,3);assert.equal(result.pages.length,2);assert.ok(result.assets[0].sha256);assert.ok(result.archiveFiles.some(file=>file.path==='site-media-capture.json'));assert.ok(result.archiveFiles.some(file=>file.path==='assets/001-cover.png'));
 });

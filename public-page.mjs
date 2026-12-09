@@ -96,9 +96,9 @@ export async function crawlPublicSite(value,{maxPages=4,depth=1,fetcher=fetch,HT
   }
   if(!pages.length)throw new Error(`No pages could be captured: ${errors[0]?.error||'no eligible pages were found.'}`);
   const archiveFiles=htmlFiles.map((dataBase64,index)=>({path:`pages/${String(index+1).padStart(3,'0')}.html`,dataBase64}));
-  const manifest={capturedAt:new Date().toISOString(),startUrl:start.href,origin,maxPages,depth,pages:pages.map(({url,depth:pageDepth,bytes,title,description,headings})=>({url,depth:pageDepth,bytes,title,description,headings})),errors};
+  const manifest={capturedAt:new Date().toISOString(),startUrl:start.href,origin,maxPages,depth,pages:pages.map(({url,depth:pageDepth,bytes,title,description,headings,images,media})=>({url,depth:pageDepth,bytes,title,description,headings,images,media})),errors};
   archiveFiles.push({path:'crawl.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify(manifest))))});
-  return {...manifest,archiveFiles};
+  return {...manifest,pages,archiveFiles};
 }
 
 async function readMediaRobots(origin,fetcher){
@@ -176,4 +176,30 @@ export async function captureSelectedMediaAssets(value,selectedValues,{fetcher=f
   const manifest={schema:'loaf-media-capture-v1',capturedAt:new Date().toISOString(),pageUrl:pageUrl.href,title:String(page.title||'').slice(0,500),assets};
   archiveFiles.unshift({path:'media-capture.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify(manifest))))});
   return {pageUrl:pageUrl.href,title:manifest.title,assetCount:assets.length,totalBytes,assets,archiveFiles};
+}
+
+export async function captureCrawledSiteMedia(value,{mediaUrls,maxPages=4,depth=1,fetcher=fetch,HTMLRewriterImpl=globalThis.HTMLRewriter,pageCapture=capturePublicPage,maxAssetBytes=PUBLIC_PAGE_LIMITS.maxMediaAssetBytes,maxTotalBytes=PUBLIC_PAGE_LIMITS.maxMediaTotalBytes}={}){
+  if(!Array.isArray(mediaUrls)||mediaUrls.length<1||mediaUrls.length>PUBLIC_PAGE_LIMITS.maxSelectedMediaAssets)throw new Error(`Select 1 to ${PUBLIC_PAGE_LIMITS.maxSelectedMediaAssets} media URLs discovered in the crawl.`);
+  const crawl=await crawlPublicSite(value,{maxPages,depth,fetcher,HTMLRewriterImpl,pageCapture});
+  const selections=new Map(),seen=new Set();
+  for(const value of mediaUrls){
+    const url=validatePublicPageUrl(value);
+    if(seen.has(url.href))throw new Error('Duplicate media URLs are not allowed.');
+    seen.add(url.href);
+    const page=crawl.pages.find(entry=>[...(entry.images||[]),...(entry.media||[])].some(item=>{try{return validatePublicPageUrl(item.url).href===url.href;}catch{return false;}}));
+    if(!page)throw new Error('Every selected URL must match media found on a page in this bounded crawl.');
+    const group=selections.get(page.url)||[];group.push(url.href);selections.set(page.url,group);
+  }
+  const archiveFiles=[...crawl.archiveFiles],assets=[];let totalBytes=0;
+  const pageBytes=crawl.pages.reduce((sum,page)=>sum+page.bytes,0);
+  const archiveBudget=Math.min(maxTotalBytes,262144-pageBytes-16384);
+  if(archiveBudget<1)throw new Error('Crawled HTML leaves insufficient room for a media bundle under the 256 KiB LoaF input limit.');
+  for(const [pageUrl,urls] of selections){
+    const result=await captureSelectedMediaAssets(pageUrl,urls,{fetcher,HTMLRewriterImpl,pageCapture,maxAssetBytes,maxTotalBytes:archiveBudget-totalBytes});
+    totalBytes+=result.totalBytes;
+    for(const asset of result.assets){const file=result.archiveFiles.find(entry=>entry.path===asset.path);const path=`assets/${String(assets.length+1).padStart(3,'0')}-${asset.path.split('/').at(-1).replace(/^\d+-/,'')}`;archiveFiles.push({...file,path});assets.push({...asset,path,pageUrl});}
+  }
+  const manifest={schema:'loaf-site-media-capture-v1',capturedAt:new Date().toISOString(),startUrl:crawl.startUrl,origin:crawl.origin,pages:crawl.pages.map(({url,depth:pageDepth,title})=>({url,depth:pageDepth,title})),assets};
+  archiveFiles.push({path:'site-media-capture.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify(manifest))))});
+  return {...manifest,totalBytes,assetCount:assets.length,archiveFiles};
 }
