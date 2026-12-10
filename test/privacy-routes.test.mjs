@@ -15,7 +15,7 @@ test('privacy pack REST endpoint challenges unsigned requests before processing 
 });
 
 test('OpenAPI publishes privacy preview and paid pack routes',async()=>{
-  const response=await app.request('/openapi.json',{},env),spec=await response.json();assert.equal(spec.info.version,'0.27.4');assert.ok(spec.paths['/v1/media-privacy-preview']);assert.ok(spec.paths['/v1/media-privacy-pack']);
+  const response=await app.request('/openapi.json',{},env),spec=await response.json();assert.equal(spec.info.version,'0.27.5');assert.ok(spec.paths['/v1/media-privacy-preview']);assert.ok(spec.paths['/v1/media-privacy-pack']);
 });
 
 test('payments page offers bounded image, caption and visual sequence previews plus paid pack details',async()=>{

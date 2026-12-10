@@ -30,3 +30,8 @@ test('project reference preflight distinguishes exact, unique, ambiguous, and mi
  assert.deepEqual(result.ambiguous[0].candidates,['A/Duplicate.mov','B/Duplicate.mov']);
  assert.equal(result.missing[0].reference,'/oldroot/not-here.mov');
 });
+
+test('rendered project audit JavaScript parses after HTML template escaping',()=>{
+ const html=projectAuditPage(),script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+ assert.ok(script);assert.doesNotThrow(()=>new Function(script));
+});

@@ -36,7 +36,7 @@ test('Worker exposes free preview and paid share-card audit routes',async()=>{
   assert.equal(paid.status,402);
   assert.ok(paid.headers.has('payment-required'));
   const spec=await(await app.request('/openapi.json',{},env)).json();
-  assert.equal(spec.info.version,'0.27.4');
+  assert.equal(spec.info.version,'0.27.5');
   assert.ok(spec.paths['/v1/web/share-card-preview']);
   assert.ok(spec.paths['/v1/web/share-card-audit']);
 });
