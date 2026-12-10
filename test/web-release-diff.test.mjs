@@ -37,7 +37,7 @@ test('Worker exposes a free preview and paid x402 evidence route', async () => {
   assert.equal(paid.status, 402);
   assert.ok(paid.headers.has('payment-required'));
   const spec = await (await app.request('/openapi.json', {}, env)).json();
-  assert.equal(spec.info.version, '0.27.5');
+  assert.equal(spec.info.version, '0.27.7');
   assert.ok(spec.paths['/v1/web/release-diff-preview']);
   assert.ok(spec.paths['/v1/web/release-diff']);
 });

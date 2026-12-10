@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "loaf-gptgif-pngspeak-media-lab",
-  "version": "0.27.5",
+  "version": "0.27.7",
   "description": "Creator toolkit for LoaF, gptgif and PNGSpeak media workflows, web capture, caption QA, release comparison and verified paid reports.",
   "author": {
     "name": "Jeremy Carter"
