@@ -2,6 +2,23 @@ const MAX_URL=2048;
 export const PUBLIC_PAGE_LIMITS={maxHtmlBytes:180000,maxRobotsBytes:131072,maxRedirects:3,maxAssets:100,maxSelectedMediaAssets:8,maxMediaAssetBytes:128000,maxMediaTotalBytes:180000,userAgent:'LoaFMediaLabBot/1.0 (+https://github.com/gptenv/loaf-gptgif-pngspeak-media-lab)'};
 function parseTagAttributes(source){const attrs={};for(const match of source.matchAll(/([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g))attrs[match[1].toLowerCase()]=match[2]??match[3]??match[4]??'';return attrs;}
 function publicMarkupUrl(value,base){if(typeof value!=='string'||!value.trim())return null;try{const u=new URL(value,base);return ['http:','https:'].includes(u.protocol)&&!u.username&&!u.password&&u.href.length<=MAX_URL?u.href:null;}catch{return null;}}
+function responsiveCandidates(tag,baseUrl){
+  const found=[];
+  const add=(raw,attribute,descriptor='')=>{const url=publicMarkupUrl(raw,baseUrl);if(url)found.push({url,attribute,descriptor});};
+  for(const attribute of ['src','data-src','data-original','data-lazy-src'])if(tag[attribute])add(tag[attribute],attribute);
+  for(const attribute of ['srcset','data-srcset','data-lazy-srcset']){
+    const value=tag[attribute];if(!value||/\bdata:/i.test(value))continue;
+    for(const entry of value.split(',')){const parts=entry.trim().split(/\s+/);if(parts[0])add(parts[0],attribute,parts.slice(1).join(' '));}
+  }
+  return found;
+}
+export function extractResponsiveImageCandidates(html,baseUrl){
+  const found=[];const markup=String(html).replace(/<!--[\s\S]*?-->/g,'').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,'');const seen=new Set();
+  const collect=(tagText,element)=>{const attrs=parseTagAttributes(tagText);for(const candidate of responsiveCandidates(attrs,baseUrl)){const key=candidate.url;if(seen.has(key))continue;seen.add(key);found.push({url:key,alt:(attrs.alt||'').slice(0,300),type:'img',element,discoveredFrom:candidate.attribute,descriptor:candidate.descriptor||null});if(found.length>=PUBLIC_PAGE_LIMITS.maxAssets)return;}};
+  for(const match of markup.matchAll(/<img\b[^>]*>/gi)){collect(match[0],'img');if(found.length>=PUBLIC_PAGE_LIMITS.maxAssets)break;}
+  if(found.length<PUBLIC_PAGE_LIMITS.maxAssets){for(const picture of markup.matchAll(/<picture\b[^>]*>([\s\S]*?)<\/picture\s*>/gi)){for(const source of picture[1].matchAll(/<source\b[^>]*>/gi)){collect(source[0],'picture-source');if(found.length>=PUBLIC_PAGE_LIMITS.maxAssets)break;}if(found.length>=PUBLIC_PAGE_LIMITS.maxAssets)break;}}
+  return found;
+}
 export function auditMediaMarkup(html,baseUrl){
   const players=[];const sourceRe=/<source\b([^>]*)>/gi;const trackRe=/<track\b([^>]*)>/gi;
   for(const match of String(html).matchAll(/<(video|audio)\b([^>]*)>([\s\S]*?)<\/\1\s*>|<(video|audio)\b([^>]*)\s*\/?>/gi)){
@@ -85,6 +102,9 @@ export async function capturePublicPage(value,{fetcher=fetch,HTMLRewriterImpl=gl
     .on('a[href]',new class{ element(e){if(metadata.links.length<PUBLIC_PAGE_LIMITS.maxAssets){try{const u=new URL(e.getAttribute('href'),url);if(['http:','https:'].includes(u.protocol)&&u.href.length<=MAX_URL)metadata.links.push({url:u.href,text:(e.getAttribute('aria-label')||e.getAttribute('title')||'').slice(0,300)});}catch{}}} })
     .on('img[src],source[src],video[src],audio[src],track[src]',new class{ element(e){if(metadata.images.length+metadata.media.length>=PUBLIC_PAGE_LIMITS.maxAssets)return;try{const u=new URL(e.getAttribute('src'),url);if(!['http:','https:'].includes(u.protocol)||u.href.length>MAX_URL)return;const type=e.tagName.toLowerCase();const item={url:u.href,alt:(e.getAttribute('alt')||'').slice(0,300),type,...(type==='track'?{kind:(e.getAttribute('kind')||'subtitles').slice(0,40),language:(e.getAttribute('srclang')||'').slice(0,40),label:(e.getAttribute('label')||'').slice(0,120)}:{})};if(item.type==='img')metadata.images.push(item);else metadata.media.push(item);}catch{}} });
   await rewriter.transform(new Response(html,{headers:{'content-type':'text/html;charset=utf-8'}})).text();
+  const knownImages=new Set(metadata.images.map(item=>item.url));
+  const responsive=extractResponsiveImageCandidates(html,url.href).filter(item=>!knownImages.has(item.url)).slice(0,Math.max(0,PUBLIC_PAGE_LIMITS.maxAssets-metadata.images.length-metadata.media.length));
+  metadata.images.push(...responsive);
   for(const key of ['links','images','media'])metadata[key]=[...new Map(metadata[key].map(item=>[item.url,item])).values()];
   const mediaCaptionAudit=auditMediaMarkup(html,url.href);
   return {url:url.href,robots:{checked:true,allowed:true},bytes:bytes.length,...metadata,mediaCaptionAudit,archiveFiles:[{path:'capture.json',dataBase64:btoa(unescape(encodeURIComponent(JSON.stringify({capturedAt:new Date().toISOString(),...metadata,mediaCaptionAudit}))))},{path:'page.html',dataBase64:btoa(unescape(encodeURIComponent(html)))}]};

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {capturePublicPage,captureSelectedMediaAssets,captureCrawledSiteMedia,crawlPublicSite,fetchSameOrigin,readLimited,robotsAllows,validatePublicPageUrl,auditMediaMarkup} from '../public-page.mjs';
+import {capturePublicPage,captureSelectedMediaAssets,captureCrawledSiteMedia,crawlPublicSite,fetchSameOrigin,readLimited,robotsAllows,validatePublicPageUrl,auditMediaMarkup,extractResponsiveImageCandidates} from '../public-page.mjs';
 
 test('media caption coverage reports only declared markup indicators',()=>{
   const report=auditMediaMarkup('<video controls poster="cover.jpg" aria-label="Demo"><source src="movie.mp4" type="video/mp4"><track kind="captions" src="en.vtt" srclang="en" label="English"></video><audio><source src="/a.mp3"></audio><video src="javascript:alert(1)"></video>','https://example.com/watch');
@@ -119,4 +119,12 @@ test('public capture discovers and archives an explicit WebVTT subtitle track',a
   assert.equal(captured.assetCount,1);assert.equal(captured.assets[0].contentType,'text/vtt');assert.equal(captured.assets[0].path,'assets/001-en.vtt');
   assert.deepEqual(captured.archiveFiles.map(file=>file.path),['media-capture.json','assets/001-en.vtt']);
   assert.equal(new TextDecoder().decode(Uint8Array.from(atob(captured.archiveFiles[1].dataBase64),character=>character.charCodeAt(0))),vtt);
+});
+
+
+test('responsive and lazy image candidates are inventoried without evaluating data URLs or scripts',()=>{
+  const markup = `<picture><source type="image/webp" srcset="/hero-640.webp 640w, /hero-1280.webp 1280w"><img src="/hero-fallback.jpg" srcset="/hero-640.jpg 640w, /hero-1280.jpg 1280w" alt="Hero"></picture><img data-src="/lazy.jpg" data-srcset="/lazy-1.jpg 1x, /lazy-2.jpg 2x"><img srcset="data:image/png;base64,AAAA 1x, /real.png 2x"><!-- <img src="/commented.png"> --><script>const sample='<img src="/script-only.png">';</script>`;
+  const images=extractResponsiveImageCandidates(markup,'https://example.com/story');
+  assert.deepEqual(images.map(item=>item.url),['https://example.com/hero-fallback.jpg','https://example.com/hero-640.jpg','https://example.com/hero-1280.jpg','https://example.com/lazy.jpg','https://example.com/lazy-1.jpg','https://example.com/lazy-2.jpg','https://example.com/hero-640.webp','https://example.com/hero-1280.webp']);
+  assert.equal(images[1].descriptor,'640w');assert.equal(images[0].alt,'Hero');assert.equal(images[5].discoveredFrom,'data-srcset');assert.equal(images[6].element,'picture-source');
 });

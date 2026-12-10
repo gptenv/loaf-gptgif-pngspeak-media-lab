@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import app from '../worker.mjs';
-import { handleMcp } from '../mcp-server.mjs';
+import { handleMcp, MCP_SERVER_VERSION } from '../mcp-server.mjs';
+import { readFile } from 'node:fs/promises';
 
 test('Stripe checkout validates report inputs and stays disabled until configured', async () => {
   const invalid = await app.request('/v1/stripe-checkout', {
@@ -26,7 +27,7 @@ test('Stripe checkout validates report inputs and stays disabled until configure
 
 test('Stripe report and webhook routes are documented and payment page submits the card flow', async () => {
   const spec = await (await app.request('/openapi.json')).json();
-  assert.equal(spec.info.version, '0.27.7');
+  assert.equal(spec.info.version, '0.27.8');
   assert.ok(spec.paths['/v1/stripe-checkout']);
   assert.ok(spec.paths['/v1/stripe-webhook']);
   assert.ok(spec.paths['/v1/stripe-report']);
@@ -70,4 +71,10 @@ test('MCP Checkout tool fails closed until configured and report tool hides unpa
   assert.match(await checkout.text(), /Stripe checkout is not configured/);
   const report = await call(3, 'retrieve_paid_media_transfer_report', { orderId: 'e'.repeat(32) });
   assert.match(await report.text(), /Report not found/);
+});
+
+
+test('MCP server metadata version stays aligned with the package release', async () => {
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  assert.equal(MCP_SERVER_VERSION, pkg.version);
 });
