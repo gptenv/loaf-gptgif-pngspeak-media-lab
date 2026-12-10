@@ -53,12 +53,13 @@ export async function verifyStripeSignature(rawBody, signatureHeader, secret, no
   return signatures.some((signature) => safeHexEqual(signature, expected));
 }
 
-export async function createStripeCheckout(env, request, report) {
+export async function createStripeCheckout(env, request, report, { priceCents = PRICE_CENTS, productName = 'LoaF Media Transfer Report', idempotencyPrefix = 'loaf-media' } = {}) {
   if (!env.STRIPE_SECRET_KEY || !env.STRIPE_WEBHOOK_SECRET || !env.PAYMENT_RECEIPTS) return json({ error: 'Stripe checkout is not configured.' }, 503);
+  if (!Number.isSafeInteger(priceCents) || priceCents < 1 || priceCents > 100_000 || typeof productName !== 'string' || !productName.trim() || productName.length > 120 || typeof idempotencyPrefix !== 'string' || !/^[a-z0-9-]{1,40}$/.test(idempotencyPrefix)) return json({ error: 'Stripe checkout product settings are invalid.' }, 400);
   const orderId = crypto.randomUUID().replaceAll('-', '');
   const createdAt = new Date().toISOString();
   const orderKey = `stripe:order:${orderId}`;
-  await env.PAYMENT_RECEIPTS.put(orderKey, JSON.stringify({ status: 'pending', report, createdAt }), { expirationTtl: RECEIPT_TTL_SECONDS });
+  await env.PAYMENT_RECEIPTS.put(orderKey, JSON.stringify({ status: 'pending', report, expectedAmountCents: priceCents, createdAt }), { expirationTtl: RECEIPT_TTL_SECONDS });
 
   const origin = new URL(request.url).origin;
   const body = new URLSearchParams({
@@ -66,8 +67,8 @@ export async function createStripeCheckout(env, request, report) {
     success_url: `${origin}/v1/stripe-report?order_id=${orderId}`,
     cancel_url: `${origin}/payments?checkout=cancelled`,
     'line_items[0][price_data][currency]': 'usd',
-    'line_items[0][price_data][unit_amount]': String(PRICE_CENTS),
-    'line_items[0][price_data][product_data][name]': 'LoaF Media Transfer Report',
+    'line_items[0][price_data][unit_amount]': String(priceCents),
+    'line_items[0][price_data][product_data][name]': productName.trim(),
     'line_items[0][quantity]': '1',
     client_reference_id: orderId,
     'metadata[product]': PRODUCT,
@@ -80,7 +81,7 @@ export async function createStripeCheckout(env, request, report) {
       headers: {
         Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
         'Content-Type': 'application/x-www-form-urlencoded',
-        'Idempotency-Key': `loaf-media-${orderId}`,
+        'Idempotency-Key': `${idempotencyPrefix}-${orderId}`,
       },
       body,
     });
@@ -133,7 +134,7 @@ export async function handleStripeWebhook(env, request, nowSeconds = Math.floor(
     order.status = 'failed';
     order.updatedAt = new Date(nowSeconds * 1000).toISOString();
   } else {
-    if (session.payment_status !== 'paid' || session.currency !== 'usd' || session.amount_total !== PRICE_CENTS) {
+    if (session.payment_status !== 'paid' || session.currency !== 'usd' || session.amount_total !== (order.expectedAmountCents ?? PRICE_CENTS)) {
       if (event.type === 'checkout.session.completed') {
         await env.PAYMENT_RECEIPTS.put(eventKey, 'ignored', { expirationTtl: RECEIPT_TTL_SECONDS });
         return json({ received: true, ignored: true });

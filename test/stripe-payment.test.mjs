@@ -61,6 +61,29 @@ test('Checkout creates a linked five-cent report order and removes pending order
   assert.equal(kv.values.size, 1);
 });
 
+test('Stripe checkout supports a configured product-specific visual report price', async (t) => {
+  const kv = memoryKv();
+  const env = { STRIPE_SECRET_KEY:'sk_test', STRIPE_WEBHOOK_SECRET:'whsec_test', PAYMENT_RECEIPTS:kv };
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async (_url, init) => {
+    const fields = new URLSearchParams(init.body);
+    assert.equal(fields.get('line_items[0][price_data][unit_amount]'), '10');
+    assert.equal(fields.get('line_items[0][price_data][product_data][name]'), 'LoaF Screenshot Visual Diff Report');
+    assert.match(init.headers['Idempotency-Key'], /^loaf-visual-diff-/);
+    return Response.json({ id:'cs_visual', url:'https://checkout.stripe.test/cs_visual' });
+  };
+  const response = await createStripeCheckout(env, new Request('https://media.example/v1/visual-diff-stripe-checkout'), { schema:'visual-diff-test' }, { priceCents:10, productName:'LoaF Screenshot Visual Diff Report', idempotencyPrefix:'loaf-visual-diff' });
+  assert.equal(response.status, 200);
+  const checkout = await response.json();
+  assert.equal(JSON.parse(await kv.get(`stripe:order:${checkout.orderId}`)).report.schema, 'visual-diff-test');
+  const event = { id:'evt_visual_paid', type:'checkout.session.completed', data:{ object:{ id:'cs_visual', mode:'payment', currency:'usd', amount_total:10, payment_status:'paid', metadata:{ product:'loaf-gptgif-pngspeak-media-lab', order_id:checkout.orderId } } } };
+  const webhook = await handleStripeWebhook(env, stripeRequest(event, env.STRIPE_WEBHOOK_SECRET), 1_800_000_000);
+  assert.equal(webhook.status, 200);
+  assert.equal(JSON.parse(await kv.get(`stripe:order:${checkout.orderId}`)).status, 'paid');
+  assert.deepEqual((await (await getStripeReport(env, checkout.orderId)).json()).report, { schema:'visual-diff-test' });
+});
+
 test('Only a valid paid product webhook releases its stored report, with replay-safe receipt state', async () => {
   const kv = memoryKv();
   const env = { STRIPE_WEBHOOK_SECRET: 'whsec_test', PAYMENT_RECEIPTS: kv };
