@@ -25,5 +25,5 @@ test('caption search rejects unsafe paths and oversized free previews',()=>{
 test('Worker exposes the free preview and paid x402 caption search kit',async()=>{
  let response=await app.request('/v1/caption-search-preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({filename:'one.vtt',content:first,query:'silver comet'})},env);assert.equal(response.status,200);assert.equal((await response.json()).matchCount,1);
  response=await app.request('/v1/caption-search-kit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({files:[{filename:'one.vtt',content:first}],queries:['comet']})},env);assert.equal(response.status,402);assert.ok(response.headers.has('payment-required'));
- const spec=await(await app.request('/openapi.json',{},env)).json();assert.equal(spec.info.version,'0.27.3');assert.ok(spec.paths['/v1/caption-search-kit']);
+ const spec=await(await app.request('/openapi.json',{},env)).json();assert.equal(spec.info.version,'0.27.4');assert.ok(spec.paths['/v1/caption-search-kit']);
 });

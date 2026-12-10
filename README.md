@@ -86,6 +86,10 @@ Configure the Stripe webhook URL as `https://loaf-gptgif-pngspeak-media-lab.defc
 
 ## Development
 
+### Preflight an editor project
+
+Open [Project dependency preflight](https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/project-audit) with an FCPXML or Premiere XML interchange project and a candidate delivery folder. It checks directly referenced media paths, suggests only unique basename matches, and flags ambiguous or missing items. XML and media files stay in the browser; the report is JSON or CSV. This does not collect dependencies, rewrite paths, or prove an offline edit will open. Verify the package in the target editor. The Adobe community has documented collection and folder-structure problems ([missing/offline dependencies](https://community.adobe.com/bug-reports-728/project-manager-errors-clip-could-not-be-copied-because-it-was-offline-1331052), [folder structure request](https://community.adobe.com/feature-requests-730/when-using-a-project-manager-all-files-are-placed-in-one-folder-1326889)); existing tools such as [PlumePack](https://aescripts.com/plumepack/) already address aspects of collection, so this tool focuses on a read-only preflight report.
+
 ### Verify a media handoff in the browser
 
 Open [the browser folder verifier](https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/handoff-verifier), choose the sender JSON manifest and received folder, then export a JSON or CSV comparison report. The page hashes files in the browser and does not send file bytes or hashes to the Worker. It loads each file into browser memory to hash it, with limits of 64 MiB per file and 512 MiB per folder; use the streaming CLI below for larger projects. A matching result confirms exact bytes against the selected manifest; it does not authenticate the manifest author or approve delivery.
