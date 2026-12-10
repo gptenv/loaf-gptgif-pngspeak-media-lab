@@ -45,6 +45,7 @@ Use `POST /v1/web/share-card-preview` for a free, robots-aware single-page check
 - `select_loaf_files`: verify a LoaF and create a new checksummed subset from exact paths and/or directory prefixes, preserving safe paths and per-file hashes. Use the smaller archive for caption indexing or PNGSpeak/gptgif visual carriers.
 - `encode_loaf_visual`, `decode_loaf_visual`: carry an intact, verified LoaF text archive inside PNGSpeak or exact gptgif output, then recover and revalidate it.
 - `encode_loaf_visual_shards`, `decode_loaf_visual_shards`: split a verified LoaF archive across up to 8 indexed PNGSpeak or gptgif files and reassemble them in any order. Each shard and the complete LoaF are checksum-verified. Each PNGSpeak shard carries about 250 KiB; each gptgif shard about 7.6 KiB.
+- `audit_release_handoff`: compare sender and received manifests, run bounded caption QA, and return a verified visual LoaF audit capsule.
 - `build_verified_media_capsule`: package caller-supplied files with a generated integrity manifest, create a LoaF archive, make PNGSpeak/gptgif carriers, and verify both archive and visual-carrier round trips before returning.
 - `inspect_media_file`: report size, format guess and SHA-256 for a base64 file.
 - `preview_image_privacy_pack`, `POST /v1/media-privacy-preview`: report removable JPEG APP1/APP13/COM, PNG EXIF/text/time, and WebP EXIF/XMP metadata for up to 20 images (2 MiB each, 4 MiB total) with before/after SHA-256. Preview output contains no image payload.
@@ -138,3 +139,7 @@ A [video animator requested a separate post-render visual QA pass](https://githu
 ## Support this project
 
 If these tools save you time or help your media workflow, you can support ongoing maintenance through [GitHub Sponsors for gptenv](https://github.com/sponsors/gptenv) or [Jeremy Carter](https://github.com/sponsors/defcron). For usage-based paid endpoints, see the pricing and payment details in the sections above.
+
+## Integrated release handoff audit
+
+`audit_release_handoff` and `POST /v1/release-handoff-audit` combine sender/receiver manifest comparison with supplied SRT/WebVTT quality checks. The report records manifest digests, per-caption hashes, missing/extra/changed media paths, exact-content move candidates, and caption timing heuristic flags, then packages the report and source captions into a checksummed LoaF archive and a round-trip-verified PNGSpeak or gptgif carrier. Large media stays with the sender and receiver; only manifests and optional caption text are submitted. This is free and stateless, limited to 10,000 manifest rows per side and 20 captions (128 KiB each, 256 KiB total under the caption batch validator). Hash agreement does not prove playback, editorial identity, or caption synchronization against the video.

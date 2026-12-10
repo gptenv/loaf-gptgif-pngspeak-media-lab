@@ -76,3 +76,8 @@ For the evidence pack, call `POST /v1/web/release-diff` with x402 payment of US$
 
 
 Use https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/project-audit to preflight FCPXML or Premiere XML media references against a candidate folder or individually selected media files locally. It reports exact path matches when folder structure is available, basename-only hints, ambiguous matches and missing files; it does not modify the edit or collect dependencies. For human recipients, share https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/handoff-verifier. It locally checks a received folder against a sender manifest in the browser. Use the streaming CLI for very large projects.
+
+
+## Integrated release handoff audit
+
+Use `audit_release_handoff` when a media package is being returned or published: compare the sender and receiver manifests, pass any supplied SRT/WebVTT captions for timing and structure lint, then receive one SHA-256 evidence report and a LoaF archive carried in verified PNGSpeak or gptgif output. Large media never leaves the two local folders; only manifests and optionally caption text are sent to the Worker. Identical hashes and sizes establish byte equality only, not playability, editorial identity, or synchronization with the video. Caption checks are heuristics and do not spellcheck. The free REST route is `POST /v1/release-handoff-audit`.
