@@ -86,6 +86,10 @@ Configure the Stripe webhook URL as `https://loaf-gptgif-pngspeak-media-lab.defc
 
 ## Development
 
+### Verify a media handoff in the browser
+
+Open [the browser folder verifier](https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/handoff-verifier), choose the sender JSON manifest and received folder, then export a JSON or CSV comparison report. The page hashes files in the browser and does not send file bytes or hashes to the Worker. It loads each file into browser memory to hash it, with limits of 64 MiB per file and 512 MiB per folder; use the streaming CLI below for larger projects. A matching result confirms exact bytes against the selected manifest; it does not authenticate the manifest author or approve delivery.
+
 ### Verify a large media handoff locally
 
 The CLI streams each file into SHA-256 and never uploads file contents. Keep the manifest beside the project or send it separately with the delivery:

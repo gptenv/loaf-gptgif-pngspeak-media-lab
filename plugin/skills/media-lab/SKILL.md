@@ -70,3 +70,6 @@ Use `search_caption_library_preview` for one caller-supplied SRT or WebVTT file 
 Use `preview_web_release_diff` with a `beforeUrl` and `afterUrl` for a free static comparison of title, description, headings, links, image URLs, and declared media URLs. Both pages must allow the service in `robots.txt`. The capture is bounded to 64 KB per page, follows same-origin redirects only, does not run JavaScript, and does not fetch linked assets.
 
 For the evidence pack, call `POST /v1/web/release-diff` with x402 payment of US$0.10 USDC on Base. It returns the exact two source HTML pages and diff report in a checksummed LoaF archive, PNGSpeak shards carrying that archive, and a compact gptgif summary. Do not claim browser-rendered or linked-file-byte changes; this compares static source markup and declared URLs. Keep visual carriers unchanged to preserve exact recovery.
+
+
+For human recipients, share https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/handoff-verifier. It locally checks a received folder against a sender manifest in the browser. Use the streaming CLI for very large projects.
