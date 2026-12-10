@@ -24,6 +24,13 @@ test('release handoff audit reports changed and missing assets and rejects inval
   await assert.rejects(buildReleaseHandoffAudit({ expected: manifest, received: manifest, captions: [{ filename: 'en.vtt', content: 'not WebVTT' }] }), /WEBVTT/);
 });
 
+test('release handoff audit does not hide duplicate manifest paths during normalization', async () => {
+  const duplicate = { files: [manifest.files[0], manifest.files[0]] };
+  const result = await buildReleaseHandoffAudit({ expected: duplicate, received: manifest });
+  assert.equal(result.handoffOk, false);
+  assert.deepEqual(result.evidence.handoff.manifestIssues.expected, [{ path: 'media/final.mov', reason: 'duplicate-path-entry' }]);
+});
+
 test('REST route exposes the integrated handoff audit', async () => {
   const response = await app.request('/v1/release-handoff-audit', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ expected: manifest, received: manifest, captions: [caption] }) }, {});
   assert.equal(response.status, 200);

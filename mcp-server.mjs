@@ -20,7 +20,7 @@ import { previewShareCard } from './share-card-audit.mjs';
 import { buildMediaTransferReport, createStripeCheckout, getStripeReport } from './stripe-payment.mjs';
 
 const text = x => JSON.stringify(x, null, 2);
-export const MCP_SERVER_VERSION = '0.27.11';
+export const MCP_SERVER_VERSION = '0.27.12';
 function buildServer(env) {
 const server = new McpServer({ name: 'loaf-gptgif-pngspeak-media-lab', version: MCP_SERVER_VERSION });
 server.registerTool('audit_release_handoff',{title:'Audit a media release handoff',description:'Compare sender and received SHA-256 manifests, lint up to 20 supplied SRT/WebVTT caption files, and package a compact evidence report plus captions into a round-trip-verified LoaF archive and PNGSpeak or gptgif carriers. No media files are uploaded or transcoded. Hash parity does not prove media playability or caption synchronization.',inputSchema:{title:z.string().max(120).optional(),format:z.enum(['pngspeak','gptgif']).default('pngspeak'),expected:z.object({schema:z.string().optional(),root:z.string().optional(),createdAt:z.string().optional(),files:z.array(z.object({path:z.string(),size:z.number().int().nonnegative(),sha256:z.string()})).max(10000)}),received:z.object({schema:z.string().optional(),root:z.string().optional(),createdAt:z.string().optional(),files:z.array(z.object({path:z.string(),size:z.number().int().nonnegative(),sha256:z.string()})).max(10000)}),captions:z.array(z.object({filename:z.string().min(1).max(200),content:z.string().max(131072)})).max(20).default([])}},async input=>({content:[{type:'text',text:text(await buildReleaseHandoffAudit(input))}]}));

@@ -41,6 +41,6 @@ test('Worker exposes the verified media capsule route and OpenAPI entry', async 
   const result = await response.json();
   assert.equal(result.verified, true);
   const spec = await (await app.request('/openapi.json')).json();
-  assert.equal(spec.info.version, '0.27.11');
+  assert.equal(spec.info.version, '0.27.12');
   assert.ok(spec.paths['/v1/media-capsule']);
 });

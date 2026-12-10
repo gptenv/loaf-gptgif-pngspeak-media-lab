@@ -10,7 +10,8 @@ export async function buildReleaseHandoffAudit({ expected, received, captions = 
   if (!Array.isArray(captions) || captions.length > 20) throw new Error('captions must be an array of at most 20 SRT or WebVTT files.');
   const expectedManifest = validateHandoffManifest(expected);
   const receivedManifest = validateHandoffManifest(received);
-  const handoff = compareHandoffManifests(expectedManifest, receivedManifest);
+  // Compare the original inputs so duplicate-path entries remain visible as manifest issues.
+  const handoff = compareHandoffManifests(expected, received);
   const captionReport = captions.length ? auditCaptionBatch({ files: captions }) : null;
   const evidence = {
     schema: 'gptenv-release-handoff-audit-v1',

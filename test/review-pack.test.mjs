@@ -34,5 +34,5 @@ test('Worker exposes free review preview and x402 payment challenge',async()=>{
   let response=await app.request('/v1/media-review-pack-preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({frames:[frames[0]],captions})},env);assert.equal(response.status,200);assert.equal((await response.json()).frameCount,1);
   response=await app.request('/v1/media-review-pack',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({frames})},env);assert.equal(response.status,402);assert.ok(response.headers.has('payment-required'));
   const limits=await app.request('/v1/media-review-pack-limits',{},env);assert.deepEqual(await limits.json(),REVIEW_PACK_LIMITS);
-  const spec=await (await app.request('/openapi.json',{},env)).json();assert.equal(spec.info.version,'0.27.11');assert.ok(spec.paths['/v1/media-review-pack']);
+  const spec=await (await app.request('/openapi.json',{},env)).json();assert.equal(spec.info.version,'0.27.12');assert.ok(spec.paths['/v1/media-review-pack']);
 });
