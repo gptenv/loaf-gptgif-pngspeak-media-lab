@@ -24,5 +24,5 @@ test('paper edit rejects unknown sources, invalid ranges, unsafe captions, and o
 test('Worker exposes the free preview and paid x402 paper edit route',async()=>{
  let response=await app.request('/v1/paper-edit-kit-preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({filename:'interview.vtt',content:vtt})},env);assert.equal(response.status,200);assert.equal((await response.json()).usableCues,2);
  response=await app.request('/v1/paper-edit-kit',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({files:[{filename:'interview.vtt',content:vtt}]})},env);assert.equal(response.status,402);assert.ok(response.headers.has('payment-required'));
- const spec=await (await app.request('/openapi.json',{},env)).json();assert.equal(spec.info.version,'0.27.13');assert.ok(spec.paths['/v1/paper-edit-kit']);
+ const spec=await (await app.request('/openapi.json',{},env)).json();assert.equal(spec.info.version,'0.28.0');assert.ok(spec.paths['/v1/paper-edit-kit']);
 });

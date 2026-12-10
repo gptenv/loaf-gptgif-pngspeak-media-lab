@@ -28,7 +28,7 @@ test('Stripe checkout validates report inputs and stays disabled until configure
 
 test('Stripe report and webhook routes are documented and payment page submits the card flow', async () => {
   const spec = await (await app.request('/openapi.json')).json();
-  assert.equal(spec.info.version, '0.27.13');
+  assert.equal(spec.info.version, '0.28.0');
   assert.ok(spec.paths['/v1/stripe-checkout']);
   assert.ok(spec.paths['/v1/stripe-webhook']);
   assert.ok(spec.paths['/v1/stripe-report']);
