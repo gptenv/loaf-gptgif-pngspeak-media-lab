@@ -28,7 +28,7 @@ test('Stripe checkout validates report inputs and stays disabled until configure
 
 test('Stripe report and webhook routes are documented and payment page submits the card flow', async () => {
   const spec = await (await app.request('/openapi.json')).json();
-  assert.equal(spec.info.version, '0.27.12');
+  assert.equal(spec.info.version, '0.27.13');
   assert.ok(spec.paths['/v1/stripe-checkout']);
   assert.ok(spec.paths['/v1/stripe-webhook']);
   assert.ok(spec.paths['/v1/stripe-report']);
@@ -75,6 +75,22 @@ test('MCP plugin exposes Checkout creation and paid report retrieval tools', asy
   assert.ok(names.includes('create_stripe_checkout_for_visual_diff'));
   assert.ok(names.includes('retrieve_paid_media_transfer_report'));
   assert.ok(names.includes('retrieve_paid_visual_diff_report'));
+  assert.ok(names.includes('plan_nle_project_root_remap'));
+  assert.ok(names.includes('build_nle_relink_loaf_capsule'));
+});
+
+test('MCP relink capsule packages the path plan in LoaF and verifies PNGSpeak round-trip',async()=>{
+ const ctx={waitUntil(){},passThroughOnException(){}};
+ const response=await handleMcp(new Request('https://media.example/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:21,method:'tools/call',params:{name:'build_nle_relink_loaf_capsule',arguments:{oldRoot:'/old',newRoot:'/new',format:'pngspeak',references:[{reference:'/old/shot.mov',source:'fcpxml asset'}]}}})}),{},ctx);
+ const body=await response.text(),message=JSON.parse(body.match(/data: (.+)/)[1]),result=JSON.parse(message.result.content[0].text);
+ assert.equal(result.plan.changes[0].after,'/new/shot.mov');assert.equal(result.loafChecksumValid,true);assert.equal(result.archiveFiles,2);assert.equal(result.shardCount,1);assert.equal(result.visualRoundTripVerified,true);assert.ok(result.shards[0].dataBase64.length>0);
+});
+
+test('MCP NLE root remap tool returns deterministic path-only guidance',async()=>{
+ const ctx={waitUntil(){},passThroughOnException(){}};
+ const response=await handleMcp(new Request('https://media.example/mcp',{method:'POST',headers:{'content-type':'application/json',accept:'application/json, text/event-stream'},body:JSON.stringify({jsonrpc:'2.0',id:20,method:'tools/call',params:{name:'plan_nle_project_root_remap',arguments:{oldRoot:'/Volumes/Old',newRoot:'/Volumes/New',references:[{reference:'/Volumes/Old/Footage/one.mov',source:'fcpxml asset'},{reference:'/Volumes/Oldish/not.mov'}]}}})}),{},ctx);
+ const body=await response.text(),message=JSON.parse(body.match(/data: (.+)/)[1]),result=JSON.parse(message.result.content[0].text);
+ assert.equal(result.changed,1);assert.equal(result.changes[0].after,'/Volumes/New/Footage/one.mov');assert.equal(result.unchangedOutsideRoot,1);assert.match(result.warning,/does not verify file contents/);
 });
 
 test('MCP Checkout tool fails closed until configured and report tool hides unpaid orders', async () => {

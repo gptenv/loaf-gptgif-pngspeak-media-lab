@@ -81,3 +81,8 @@ Use https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/project-audit 
 ## Integrated release handoff audit
 
 Use `audit_release_handoff` when a media package is being returned or published: compare the sender and receiver manifests, pass any supplied SRT/WebVTT captions for timing and structure lint, then receive one SHA-256 evidence report and a LoaF archive carried in verified PNGSpeak or gptgif output. Large media never leaves the two local folders; only manifests and optionally caption text are sent to the Worker. Identical hashes and sizes establish byte equality only, not playability, editorial identity, or synchronization with the video. Caption checks are heuristics and do not spellcheck. The free REST route is `POST /v1/release-handoff-audit`.
+
+
+## Remap a moved NLE media root
+
+Use the browser-only Project dependency preflight at https://loaf-gptgif-pngspeak-media-lab.defcronyke.workers.dev/project-audit to replace an explicit old absolute root with a new root in a copy of FCPXML or Premiere XML interchange. The source XML stays in the browser; review the changed-path report and reopen the copy in its target editor. It does not verify that the target files are the intended media or that nested references are complete. `plan_nle_project_root_remap` can produce a bounded mapping plan for automation, while `build_nle_relink_loaf_capsule` packages a path-only plan in LoaF plus PNGSpeak or gptgif shards and verifies recovery. Both send path strings to the Worker; use neither for private project paths.

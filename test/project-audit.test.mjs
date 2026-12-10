@@ -5,7 +5,7 @@ import { projectAuditPage } from '../project-audit.mjs';
 
 test('project dependency page is browser-only and covers XML references and ambiguity reporting',()=>{
  const html=projectAuditPage();
- for(const marker of ['.fcpxml','.xml','webkitdirectory','id=\"files\"','DOMParser','parsererror','unique-basename-only','ambiguous-basename','no-candidate','project-dependency-audit.json','project-dependency-audit.csv','does not modify the project','50000'])assert.ok(html.includes(marker),marker);
+ for(const marker of ['.fcpxml','.xml','webkitdirectory','id=\"files\"','DOMParser','parsererror','unique-basename-only','ambiguous-basename','no-candidate','project-dependency-audit.json','project-dependency-audit.csv','oldRoot','newRoot','Preview + download remapped copy','relinked'])assert.ok(html.includes(marker),marker);
  assert.ok(!html.includes('fetch('));
 });
 test('project audit route returns static page with a restrictive CSP',async()=>{
@@ -36,4 +36,19 @@ test('project reference preflight distinguishes exact, unique, ambiguous, and mi
 test('rendered project audit JavaScript parses after HTML template escaping',()=>{
  const html=projectAuditPage(),script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
  assert.ok(script);assert.doesNotThrow(()=>new Function(script));
+});
+
+test('project root remap plans preserve file URI encoding and enforce path boundaries',async()=>{
+ const {planProjectRootRemap}=await import('../project-audit.mjs');
+ const result=planProjectRootRemap([
+  {reference:'/Volumes/Old Drive/Footage/a.mov',source:'file path'},
+  {reference:'file:///Volumes/Old%20Drive/Audio/voice.wav',source:'asset@src'},
+  {reference:'/Volumes/OldDrive/neighbor.mov',source:'file path'}
+ ],'/Volumes/Old Drive','/Volumes/New Drive');
+ assert.equal(result.changed,2);assert.equal(result.unchangedOutsideRoot,1);
+ assert.equal(result.changes[0].after,'/Volumes/New Drive/Footage/a.mov');
+ assert.equal(result.changes[1].after,'file:///Volumes/New%20Drive/Audio/voice.wav');
+ assert.throws(()=>planProjectRootRemap([{reference:'relative/a.mov'}],'relative','/New'),/absolute local paths/);
+ const drive=planProjectRootRemap([{reference:'C:\\'} ,{reference:'C:/Old/job.mov'}],'C:/','D:/');
+ assert.equal(drive.changes[0].after,'D:/');assert.equal(drive.changes[1].after,'D:/Old/job.mov');
 });
